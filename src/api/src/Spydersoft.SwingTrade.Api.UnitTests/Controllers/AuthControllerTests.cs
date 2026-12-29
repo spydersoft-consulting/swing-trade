@@ -11,7 +11,8 @@ public class AuthControllerTests
     private static AuthInfoDto Info(params string[] roles)
     {
         var claims = roles.Select(r => new Claim(SwingTradeAuth.RoleClaimType, r))
-            .Append(new Claim(SwingTradeAuth.SubjectClaimType, "user-1"));
+            .Append(new Claim(SwingTradeAuth.SubjectClaimType, "user-1"))
+            .Append(new Claim(SwingTradeAuth.ScopeClaimType, SwingTradeAuth.Scopes.Full));
         var controller = new AuthController
         {
             ControllerContext = new ControllerContext

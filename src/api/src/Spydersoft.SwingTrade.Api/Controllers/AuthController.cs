@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Spydersoft.SwingTrade.Api.Security;
 using Spydersoft.SwingTrade.Contracts.Auth;
 
 namespace Spydersoft.SwingTrade.Api.Controllers;
@@ -25,9 +26,12 @@ public class AuthController : ApiControllerBase
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        var isAdmin = roles.Contains(SwingTradeAuth.Roles.Admin);
-        var canWrite = isAdmin || roles.Contains(SwingTradeAuth.Roles.Trader);
-        var canRead = canWrite || roles.Contains(SwingTradeAuth.Roles.Reader);
+        var isAdminRole = roles.Contains(SwingTradeAuth.Roles.Admin);
+        var isTraderRole = isAdminRole || roles.Contains(SwingTradeAuth.Roles.Trader);
+        var canRead = isTraderRole || roles.Contains(SwingTradeAuth.Roles.Reader);
+        var fullScope = User.HasFullScope();
+        var isAdmin = isAdminRole && fullScope;
+        var canWrite = isTraderRole && fullScope;
 
         return Ok(new AuthInfoDto(
             User.FindFirst(SwingTradeAuth.SubjectClaimType)?.Value,

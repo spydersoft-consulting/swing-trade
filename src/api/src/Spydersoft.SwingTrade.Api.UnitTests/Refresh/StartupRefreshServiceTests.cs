@@ -50,7 +50,7 @@ public class StartupRefreshServiceTests
         await f.AddInstrumentsAsync("SPY");
         await f.Refresh.TryBeginAsync("manual");
 
-        Assert.DoesNotThrowAsync(() => Service(f).RunIfEmptyAsync(CancellationToken.None));
+        await Assert.DoesNotThrowAsync(() => Service(f).RunIfEmptyAsync(CancellationToken.None));
         Assert.That(await f.Db.RefreshRuns.CountAsync(), Is.EqualTo(1), "only the manual run exists");
     }
 

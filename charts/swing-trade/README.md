@@ -15,12 +15,23 @@ This chart does **not** own or create any Kubernetes `Secret`. It only reference
 
 `/readyz` on the API includes the database (unreachable is Unhealthy, HTTP 503) and price freshness (stale or empty is Degraded, still 200). `/livez` never touches the database.
 
-Two `HTTPRoute`s on two hostnames, both attached to the one existing `main` Gateway in `envoy-gateway-system` (as PitStop; no separate public gateway; DECISIONS #115 supersedes #68):
+Three `HTTPRoute`s on three hostnames (the third off by default), all attached to the one existing `main` Gateway in `envoy-gateway-system` (as PitStop; no separate public gateway; DECISIONS #115 supersedes #68):
 
 | Route | Hostname (set by the caller) | Paths | Backend |
 | --- | --- | --- | --- |
 | `web` | `swingtrade.<environment_hostname>` | `/` | the BFF, which serves the SPA and forwards `/api/v1` with the user's token |
 | `api-mcp` | `swingtrade-mcp.<environment_hostname>` | `/mcp`, `/.well-known/oauth-protected-resource` (the prefix also covers `/.well-known/oauth-protected-resource/mcp`) | the `api` Service directly |
+| `api-rest` (off) | `swingtrade-api.<environment_hostname>` | `GET /api/v1` only | the `api` Service directly |
+
+`api-rest` lets a bearer-token client outside the cluster read, such as the [HomeLens plugin](../../homelens/README.md). The API's token, scope and role checks protect it; the route adds no rate limit or source restriction. The hostname needs DNS and a TLS listener. To enable it, the caller sets both values (never `enabled` alone, which would answer for every host on the Gateway):
+
+```yaml
+route:
+  api-rest:
+    enabled: true
+    hostnames:
+      - swingtrade-api.{{ .Values.environment_hostname }}
+```
 
 The UI hostname carries no MCP or `.well-known` path and the BFF does not proxy `/mcp`; the MCP hostname routes nothing but those two paths. Login plus the `swingtrade.*` roles protect the UI; there is no network restriction on it.
 
@@ -30,7 +41,7 @@ Optional `mcpAllowlist.enabled=true` (default **false**) adds an Envoy Gateway `
 
 - `controllers.api.containers.main.image.tag`, `controllers.web.containers.main.image.tag`: image tags.
 - `controllers.*.containers.main.envFrom`: supplied entirely by the caller (every real caller adds its own `configMapRef`s).
-- `route.web.hostnames`, `route.api-mcp.hostnames`: per-environment hostnames; not defaulted.
+- `route.web.hostnames`, `route.api-mcp.hostnames`, `route.api-rest.hostnames`: per-environment hostnames; not defaulted.
 - `route.web.parentRefs`, `route.api-mcp.parentRefs`: both default to the `main` Gateway in `envoy-gateway-system`.
 - `controllers.web.containers.main.env` **is** defaulted: `OidcProxySettings__ReverseProxy__Clusters__swingTradeApi__Destinations__destination1__Address` is `http://{{ include "swing-trade.fullname" . }}-api/`, computed with the chart's own helper (both controllers always live in one release). Do not hardcode a service name. The helper equals the release name when the release name contains `swing-trade` (the config repo uses `swing-trade-app`), which is also what bjw-s uses for the Service names.
 - `mcpAllowlist.*`: see above.

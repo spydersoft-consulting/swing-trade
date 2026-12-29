@@ -1,0 +1,12 @@
+/* No preflight, and utilities only inside this plugin: a remote must not restyle the shell or another plugin. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "@spydersoft/homelens-sdk/theme.css";
+
+/* The SDK is in a git-ignored folder, which Tailwind would otherwise not scan. */
+@source "../.sdk/src";
+
+@layer utilities {
+  [data-plugin="swing-trade"] {
+    @tailwind utilities;
+  }
+}

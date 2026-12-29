@@ -79,7 +79,7 @@ A unit test (`ApiSurfaceTests`) fails when the committed file, the controllers a
 
 ## End-to-end tests (Playwright, through the AppHost)
 
-`src/api/tests/api-integration` drives the real API with Playwright's request context (no browser). Its `webServer` starts the AppHost `Testing` profile: Postgres, the mock OIDC server, WireMock standing in for Alpaca and Tiingo, and the API (`docs/apphost-launch-profiles.md`). Prerequisites: .NET 10 SDK, Node 24 with corepack (Yarn 4), and a container runtime.
+`src/api/tests/api-integration` drives the real API with Playwright's request context (no browser). Its `webServer` starts the AppHost `Testing` profile: Postgres, the mock OIDC server, WireMock standing in for Alpaca and Tiingo, and the API (`docs/apphost-launch-profiles.md`). Prerequisites: .NET 10 SDK, Node 26 with Corepack (`npm install -g corepack`; Yarn 4), and a container runtime.
 
 ```bash
 cd src/api/tests/api-integration

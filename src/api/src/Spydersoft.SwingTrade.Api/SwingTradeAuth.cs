@@ -7,6 +7,15 @@ public static class SwingTradeAuth
     public const string RoleClaimType = "role";
     public const string SubjectClaimType = "sub";
     public const string AudienceClaimType = "aud";
+    public const string ScopeClaimType = "scope";
+
+    public static class Scopes
+    {
+        /// <summary>Everything the caller's roles allow. Needed for every policy but <see cref="Policies.Read"/>.</summary>
+        public const string Full = "swingtrade";
+        /// <summary>Read only, whatever roles the user has: for clients such as a dashboard.</summary>
+        public const string Read = "swingtrade.read";
+    }
 
     public static class Roles
     {

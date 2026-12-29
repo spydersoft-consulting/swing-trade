@@ -14,7 +14,7 @@ browser --> Frontend BFF (OidcProxy.Net) --/api/v1--> Swing Trade API
 
 ## Run it
 
-Prerequisites: .NET 10 SDK, Node 24 with corepack (Yarn 4), a container runtime (Docker, or `ASPIRE_CONTAINER_RUNTIME=podman`).
+Prerequisites: .NET 10 SDK, Node 26 with Corepack (`npm install -g corepack`; Yarn 4), a container runtime (Docker, or `ASPIRE_CONTAINER_RUNTIME=podman`).
 
 ```bash
 corepack enable

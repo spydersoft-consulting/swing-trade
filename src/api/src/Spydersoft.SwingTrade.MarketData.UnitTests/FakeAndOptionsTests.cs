@@ -29,7 +29,7 @@ public class FakeAndOptionsTests
         var fake = new FakeMarketDataProvider(Opts.Create(o => o.Fake.FailTickers = ["XLE"])).FailFor("XLK");
         await Assert.ThrowsAsync<ProviderUnavailableException>(() => fake.GetDailyBars("XLE", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), default));
         await Assert.ThrowsAsync<ProviderUnavailableException>(() => fake.GetDailyBars("XLK", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), default));
-        Assert.DoesNotThrowAsync(() => fake.GetDailyBars("SPY", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), default));
+        await Assert.DoesNotThrowAsync(() => fake.GetDailyBars("SPY", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), default));
     }
 
     [Test]

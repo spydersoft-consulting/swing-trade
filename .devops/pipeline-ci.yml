@@ -14,6 +14,12 @@ resources:
       type: github
       endpoint: spydersoft-gh
       name: spydersoft-consulting/swing-trade-helm-config
+    # Source of the plugin contract and widget SDK for homelens/build.ps1, until they are published.
+    - repository: homelens
+      type: github
+      endpoint: spydersoft-gh
+      name: spydersoft-consulting/homelens
+      ref: refs/heads/main
 
 trigger:
   tags:
@@ -47,6 +53,20 @@ stages:
 
       buildProject: Spydersoft.SwingTrade.slnx
 
+      setupSteps:
+        - task: NodeTool@0
+          inputs:
+            versionSpec: "26.x"
+        # Node 26 no longer ships Corepack.
+        - bash: npm install -g corepack
+          displayName: Install Corepack
+
+      # The template restores every *.csproj. The plugin projects only restore through homelens/build.ps1, which the
+      # homelens_plugin stage runs.
+      prebuildSteps:
+        - bash: rm -rf "$(Build.SourcesDirectory)/homelens"
+          displayName: Leave the HomeLens plugin to its own stage
+
       publishProjects:
         - name: api
           project: src/api/src/Spydersoft.SwingTrade.Api/Spydersoft.SwingTrade.Api.csproj
@@ -73,7 +93,7 @@ stages:
       # The React UI (a yarn workspace member, like PitStop's). The UI has its own SonarCloud project (key in src/web/react-sonar-project.properties).
       uiEnabled: true
       uiSourceDirectory: src/web/src/swing-trade-ui
-      uiNodeVersion: "24.x"
+      uiNodeVersion: "26.x"
       uiUseYarn2: true
       uiCodeCoverageFile: src/web/src/swing-trade-ui/output/coverage/cobertura-coverage.xml
       uiUnitTestFile: src/web/src/swing-trade-ui/output/test/junit.xml
@@ -151,15 +171,18 @@ stages:
       dependsOn:
         - Build
       netCoreVersion: "10.0.x"
-      nodeVersion: "24.x"
+      nodeVersion: "26.x"
       externalFeedCredentials: SpydersoftGithub
       setupSteps:
-        # UseNode@1 mis-resolves "24.x" to a stale cached Node on ubuntu-latest, which breaks corepack. Force the PATH
-        # back to Node 24.x with NodeTool@0 (same workaround as PitStop's pipeline).
+        # UseNode@1 mis-resolves "26.x" to a stale cached Node on ubuntu-latest (same workaround as PitStop's pipeline).
         - task: NodeTool@0
-          displayName: "Force Node 24.x (UseNode@1 workaround)"
+          displayName: "Force Node 26.x (UseNode@1 workaround)"
           inputs:
-            versionSpec: "24.x"
+            versionSpec: "26.x"
+
+        # Node 26 no longer ships Corepack.
+        - bash: npm install -g corepack
+          displayName: Install Corepack
 
         # The AppHost builds the web BFF project, whose MSBuild targets run `yarn install` and `yarn build` for the UI,
         # so the workspace dependencies (swing-trade-ui is a yarn workspace member) are installed first.
@@ -182,3 +205,44 @@ stages:
           workingDirectory: src/web/tests/web-integration
           installCommand: "corepack enable && yarn install --immutable"
           # The web suite drives a real browser (Chromium) through the mock OIDC sign-in.
+
+  # The HomeLens plugin (homelens/): tested and packaged on every run; the nupkg is pushed only from main and tags, after
+  # the Playwright suites, since it needs the API they cover.
+  - stage: homelens_plugin
+    displayName: HomeLens plugin
+    dependsOn:
+      - integration_tests
+    jobs:
+      - job: package
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            path: s/swing-trade
+          - checkout: homelens
+            path: s/homelens
+          - task: UseDotNet@2
+            inputs:
+              version: "10.0.x"
+          - task: NodeTool@0
+            inputs:
+              versionSpec: "26.x"
+          # Node 26 no longer ships Corepack.
+          - bash: npm install -g corepack
+            displayName: Install Corepack
+          - pwsh: ./swing-trade/homelens/build.ps1 -HomeLensRepo "$(Pipeline.Workspace)/s/homelens" -Version "$(Build.BuildNumber)"
+            workingDirectory: $(Pipeline.Workspace)/s
+            displayName: Test and package
+          - publish: $(Pipeline.Workspace)/s/swing-trade/artifacts
+            artifact: homelens-plugin
+          # SpydersoftGithub's token needs write:packages.
+          - task: NuGetAuthenticate@1
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+            inputs:
+              nuGetServiceConnections: SpydersoftGithub
+          - pwsh: >
+              dotnet nuget push "$(Pipeline.Workspace)/s/swing-trade/artifacts/*.nupkg"
+              --source https://nuget.pkg.github.com/spydersoft-consulting/index.json
+              --api-key az --skip-duplicate
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+            displayName: Push to GitHub Packages

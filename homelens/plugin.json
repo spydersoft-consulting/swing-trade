@@ -1,0 +1,11 @@
+{
+  "id": "swing-trade",
+  "name": "Swing Trade",
+  "version": "0.1.0",
+  "contractVersion": 1,
+  "assembly": "server/Spydersoft.SwingTrade.HomeLens.dll",
+  "widgets": [
+    { "id": "trades", "expose": "trades" },
+    { "id": "trade-chart", "expose": "chart" }
+  ]
+}

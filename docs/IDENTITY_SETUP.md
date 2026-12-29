@@ -23,6 +23,22 @@ The API sets `MapInboundClaims = false` and `RoleClaimType = "role"`. A token wi
 6. **Assign to the owner:** `swingtrade.reader`, `swingtrade.trader`, `swingtrade.admin`. Assign `swingtrade.mcp` to the owner only when the MCP connector is set up (M5); it is independent of the REST roles. Roles are hierarchical in the API (admin satisfies trader satisfies reader), so one assignment would suffice, but assigning all three keeps the token readable and survives a policy change.
 7. **MCP client (M5).** The Claude connector's PKCE client also requests the `swingtrade` scope, so its token carries `aud: swingtrade` and the `swingtrade.mcp` role.
 
+## Read-only scope and the HomeLens client
+
+For the HomeLens plugin (`homelens/README.md`). Create these in the identity admin UI (decision 120).
+
+1. **API scope** `swingtrade.read`, added to the `swingtrade` `ApiResource`'s scopes, so its tokens keep `aud: swingtrade`.
+2. **Client** `swingtrade-homelens`: authorization code with PKCE (S256), client secret required, consent off or on as preferred.
+
+| Setting | Value |
+| --- | --- |
+| Allowed scopes | `swingtrade.read`, `offline_access` (**not** `swingtrade`) |
+| Redirect URI | `https://<homelens host>/api/v1/oauth/callback` |
+| Refresh token usage | ReUse (HomeLens does not store a replacement token) |
+| Refresh token expiration | Sliding, sliding lifetime 30 days, absolute lifetime 0 (no limit) |
+
+The API requires the full `swingtrade` scope for everything but reading (decision 124), so every client that writes must keep requesting it. Revoke access on the identity server's Grants page.
+
 ## Verify
 
 Decode an access token for the owner (jwt.io offline or `jwt decode`) and confirm `aud` contains `swingtrade`, `sub` is present, and `role` contains the expected values. Then call `GET /api/v1/trades` with it (expect 200); a token with no `swingtrade.*` role must return 403, and `PUT /api/v1/settings` with only `swingtrade.trader` must return 403.
