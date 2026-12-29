@@ -6,6 +6,8 @@ import { Button } from "../ui/Button";
 import { PageHeader } from "../layout/PageHeader";
 import { SelectField, TextAreaField, TextField } from "../common/Fields";
 import { InlineMessage } from "../common/QueryState";
+import { StrategySelect } from "../common/StrategySelect";
+import { useStrategies } from "../common/useStrategies";
 import { SizerResultPanel } from "./SizerResultPanel";
 import { useSizer } from "./useSizer";
 import { useAuth, useToast } from "../../context";
@@ -24,6 +26,8 @@ export const Sizer: React.FC = () => {
   const [entry, setEntry] = useState(params.get("entry") ?? "");
   const [stop, setStop] = useState("");
   const [target, setTarget] = useState("");
+  const { strategies, defaultKey } = useStrategies();
+  const [chosen, setChosen] = useState("");
   const [setup, setSetup] = useState<TradeSetup>("Pullback");
   const [rationale, setRationale] = useState("");
   const [saving, setSaving] = useState(false);
@@ -39,7 +43,7 @@ export const Sizer: React.FC = () => {
     if (e) setEntry(e);
   }, [params]);
 
-  const sizer = useSizer({ ticker, entry, stop, target });
+  const sizer = useSizer({ ticker, entry, stop, target, strategy: chosen });
   const result = sizer.result;
 
   const whyNotCreate = !canWrite
@@ -56,8 +60,8 @@ export const Sizer: React.FC = () => {
 
   const create = async () => {
     const entryPrice = parseDecimal(entry);
-    const stopPrice = parseDecimal(stop);
-    const targetPrice = parseDecimal(target);
+    const stopPrice = parseDecimal(stop) ?? result?.stop ?? null;
+    const targetPrice = parseDecimal(target) ?? result?.target ?? null;
     if (!result || entryPrice === null || stopPrice === null || targetPrice === null) return;
     setSaving(true);
     setSaveError(null);
@@ -65,6 +69,7 @@ export const Sizer: React.FC = () => {
     const outcome = await dispatch(
       createTrade({
         ticker: ticker.trim().toUpperCase(),
+        strategy: chosen || undefined,
         status: "Planned",
         setup,
         shares: result.shares,
@@ -95,6 +100,13 @@ export const Sizer: React.FC = () => {
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <section className="rounded-xl bg-surface border border-border p-4 space-y-3" aria-label="Trade inputs">
+          <StrategySelect
+            id="sizer-strategy"
+            strategies={strategies.filter((s) => s.active)}
+            value={chosen || defaultKey}
+            onChange={setChosen}
+            error={fieldErrors.strategy}
+          />
           <TextField
             id="sizer-ticker"
             label="Ticker (optional)"
@@ -107,6 +119,9 @@ export const Sizer: React.FC = () => {
             <TextField id="sizer-stop" label="Stop" value={stop} onChange={setStop} inputMode="decimal" />
             <TextField id="sizer-target" label="Target" value={target} onChange={setTarget} inputMode="decimal" />
           </div>
+          <p className="text-meta text-content-muted">
+            With a ticker, leave stop or target empty to use the strategy&apos;s rule.
+          </p>
           {canWrite && (
             <>
               <SelectField

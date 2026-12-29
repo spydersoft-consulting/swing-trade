@@ -49,6 +49,8 @@ const ResultBody: React.FC<{ result: SizerResultDto; loading: boolean; compact?:
     </div>
     <dl className="m-0">
       <Row label="Shares to buy" value={<span data-testid="sizer-shares">{formatCount(result.shares)}</span>} strong />
+      <Row label="Stop used" value={formatMoney(result.stop)} />
+      <Row label="Target used" value={formatMoney(result.target)} />
       <Row label="Shares by risk" value={formatCount(result.sharesByRisk)} />
       <Row label="Shares by position cap" value={formatCount(result.sharesByCap)} />
       <Row

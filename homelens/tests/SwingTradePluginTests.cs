@@ -10,10 +10,12 @@ namespace Spydersoft.SwingTrade.HomeLens.UnitTests;
 public class SwingTradePluginTests
 {
     private const string OpenTrade =
-        """[{"id":1,"ticker":"AAA","status":"Open","setup":"Pullback","openDate":"2026-01-05","shares":10,"entryPrice":100,"stopPrice":90,"targetPrice":130,"position":1000,"riskDollars":100,"plannedRewardRisk":3}]""";
+        """[{"id":1,"ticker":"AAA","strategy":"A","status":"Open","setup":"Pullback","openDate":"2026-01-05","shares":10,"entryPrice":100,"stopPrice":90,"targetPrice":130,"position":1000,"riskDollars":100,"plannedRewardRisk":3}]""";
 
     private const string PlannedTrade =
-        """[{"id":2,"ticker":"BBB","status":"Planned","setup":"Breakout","openDate":null,"shares":5,"entryPrice":50,"stopPrice":45,"targetPrice":65,"position":250,"riskDollars":25,"plannedRewardRisk":3}]""";
+        """[{"id":2,"ticker":"BBB","strategy":"A","status":"Planned","setup":"Breakout","openDate":null,"shares":5,"entryPrice":50,"stopPrice":45,"targetPrice":65,"position":250,"riskDollars":25,"plannedRewardRisk":3}]""";
+
+    private const string Strategies = """[{"key":"A","isDefault":true},{"key":"T","isDefault":false}]""";
 
     private const string Watchlist = """[{"ticker":"AAA","signalText":"Watch","stale":true}]""";
 
@@ -36,6 +38,7 @@ public class SwingTradePluginTests
         {
             ["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, OpenTrade),
             ["/api/v1/trades?status=Planned"] = (HttpStatusCode.OK, PlannedTrade),
+            ["/api/v1/strategies"] = (HttpStatusCode.OK, Strategies),
             ["/api/v1/watchlist"] = (HttpStatusCode.OK, Watchlist),
             ["/api/v1/holdings"] = (HttpStatusCode.OK, HoldingsReply),
             ["/api/v1/instruments/AAA/bars"] = (HttpStatusCode.OK, AaaBars),
@@ -166,7 +169,19 @@ public class SwingTradePluginTests
     }
 
     [Test]
-    public async Task NoTrades_AsksForNoWatchlistOrPrices()
+    public async Task Fetch_ShowsOnlyTheDefaultStrategysTrades()
+    {
+        var api = new FakeApi();
+        api.Replies["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, OpenTrade.Replace("\"A\"", "\"T\""));
+
+        var data = await FetchAsync(Context(api));
+
+        Assert.That(data.Trades.Select(t => t.Ticker), Is.EqualTo(new[] { "BBB" }));
+        Assert.That(data.Series, Does.Not.ContainKey("AAA"));
+    }
+
+    [Test]
+    public async Task NoTrades_AsksForNoStrategiesWatchlistOrPrices()
     {
         var api = new FakeApi();
         api.Replies["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, "[]");

@@ -12,6 +12,7 @@ public class JournalNoteConfiguration : IEntityTypeConfiguration<JournalNote>
         builder.Property(n => n.Ticker).HasMaxLength(16);
         builder.Property(n => n.Kind).HasConversion<string>().HasMaxLength(20);
         builder.Property(n => n.Text).IsRequired().HasMaxLength(4000);
+        builder.HasOne<Strategy>().WithMany().HasForeignKey(n => n.StrategyId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(n => n.Date);
     }
 }

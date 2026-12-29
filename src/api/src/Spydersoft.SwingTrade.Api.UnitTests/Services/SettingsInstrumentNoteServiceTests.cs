@@ -20,7 +20,7 @@ public class SettingsInstrumentNoteServiceTests
 
     private static UpdateSettingsRequest ValidSettings() => new()
     {
-        StartingCapital = 3000m, MaxRiskPct = 0.01m, MaxOpenPositions = 2, MinRewardRisk = 3m, TaxSetAsideRate = 0.30m,
+        MaxRiskPct = 0.01m, MinRewardRisk = 3m, TaxSetAsideRate = 0.30m,
         WashSaleWindowDays = 30, MaxPositionPct = 0.4m, PullbackBandLow = -0.02m, PullbackBandHigh = 0.01m,
         ExtendedThreshold = 0.04m, RiskBasis = RiskBasis.StartingCapital
     };
@@ -52,7 +52,7 @@ public class SettingsInstrumentNoteServiceTests
         var result = await _ctx.Settings.UpdateAsync(ValidSettings());
 
         Assert.That(result.IsOk, Is.True);
-        Assert.That((await _ctx.Settings.GetAsync()).StartingCapital, Is.EqualTo(3000m));
+        Assert.That((await _ctx.Settings.GetAsync()).MaxRiskPct, Is.EqualTo(0.01m));
         Assert.That((await _ctx.Settings.GetRulesAsync()).MinRewardRisk, Is.EqualTo(3m));
     }
 
@@ -60,15 +60,13 @@ public class SettingsInstrumentNoteServiceTests
     public async Task Settings_InvalidValuesAreReportedPerField()
     {
         var req = ValidSettings();
-        req.StartingCapital = 0m;
         req.MaxRiskPct = 1.5m;
-        req.MaxOpenPositions = 0;
         req.PullbackBandLow = 0.05m;
 
         var result = await _ctx.Settings.UpdateAsync(req);
 
         Assert.That(result.Kind, Is.EqualTo(ResultKind.Invalid));
-        Assert.That(result.Errors.Keys, Is.SupersetOf(new[] { "StartingCapital", "MaxRiskPct", "MaxOpenPositions", "PullbackBandLow" }));
+        Assert.That(result.Errors.Keys, Is.SupersetOf(new[] { "MaxRiskPct", "PullbackBandLow" }));
     }
 
     [Test]
@@ -157,11 +155,10 @@ public class SettingsInstrumentNoteServiceTests
     public async Task Settings_RejectValuesTooLargeForTheirColumns()
     {
         var request = ValidSettings();
-        request.StartingCapital = 1e20m;
         request.MinRewardRisk = 1e6m;
 
         var result = await _ctx.Settings.UpdateAsync(request);
 
-        Assert.That(result.Errors.Keys, Is.SupersetOf(new[] { "StartingCapital", "MinRewardRisk" }));
+        Assert.That(result.Errors.Keys, Is.SupersetOf(new[] { "MinRewardRisk" }));
     }
 }

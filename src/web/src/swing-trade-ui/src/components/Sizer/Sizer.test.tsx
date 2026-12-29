@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sizer } from "./Sizer";
 import { useSizer } from "./useSizer";
 import { swingTradeApi } from "../../api/swingTradeApi";
-import { renderScreen, sizerResult, trade, type Persona } from "../../test/utils";
+import { renderScreen, sizerResult, strategy, trade, type Persona } from "../../test/utils";
 
-vi.mock("../../api/swingTradeApi", () => ({ swingTradeApi: { size: vi.fn(), createTrade: vi.fn() } }));
+vi.mock("../../api/swingTradeApi", () => ({
+  swingTradeApi: { size: vi.fn(), createTrade: vi.fn(), strategies: vi.fn() },
+}));
 
 const api = vi.mocked(swingTradeApi);
 const httpError = (status: number, data?: unknown) =>
@@ -31,6 +33,7 @@ async function enter(user: ReturnType<typeof userEvent.setup>, entry: string, st
 beforeEach(() => {
   vi.resetAllMocks();
   api.size.mockResolvedValue(sizerResult());
+  api.strategies.mockResolvedValue([]);
 });
 
 describe("Sizer", () => {
@@ -221,5 +224,27 @@ describe("useSizer", () => {
     await act(async () => resolveFirst(sizerResult({ shares: 99 })));
 
     expect(result.current.result?.shares).toBe(7);
+  });
+});
+
+describe("Sizer strategies", () => {
+  it("leaves a blank stop and target to the chosen strategy and plans with what it used", async () => {
+    api.strategies.mockResolvedValue([strategy(), strategy({ key: "B", name: "Closer stop", isDefault: false })]);
+    api.size.mockResolvedValue(sizerResult({ strategy: "B", stop: 60, target: 70 }));
+    api.createTrade.mockResolvedValue(trade({ status: "Planned", strategy: "B" }));
+    const user = userEvent.setup();
+    renderSizer();
+
+    await user.selectOptions(await screen.findByLabelText("Strategy"), "B");
+    await user.type(screen.getByLabelText("Ticker (optional)"), "XLE");
+    await user.type(screen.getByLabelText("Entry"), "62.82");
+    await screen.findByTestId("sizer-verdict", {}, { timeout: 3000 });
+    await user.click(screen.getByRole("button", { name: "Create planned trade" }));
+
+    await waitFor(() =>
+      expect(api.createTrade).toHaveBeenCalledWith(
+        expect.objectContaining({ strategy: "B", stopPrice: 60, targetPrice: 70 }),
+      ),
+    );
   });
 });

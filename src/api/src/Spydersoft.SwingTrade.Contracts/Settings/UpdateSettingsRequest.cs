@@ -4,9 +4,7 @@ namespace Spydersoft.SwingTrade.Contracts.Settings;
 
 public class UpdateSettingsRequest
 {
-    public decimal StartingCapital { get; set; }
     public decimal MaxRiskPct { get; set; }
-    public int MaxOpenPositions { get; set; }
     public decimal MinRewardRisk { get; set; }
     public decimal TaxSetAsideRate { get; set; }
     public int WashSaleWindowDays { get; set; }

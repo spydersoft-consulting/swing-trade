@@ -41,12 +41,12 @@ public enum Signal
 
 /// <summary>
 /// The thresholds every rule reads. Percentages are fractions (0.015 means 1.5%).
-/// Mirrors the single Settings row; defaults are the plan's seed values.
+/// Mirrors the Settings row, with the capital and limits of one strategy; defaults are the plan's seed values.
 /// </summary>
 public sealed record RulesSettings(
     decimal StartingCapital = 2000m,
     decimal MaxRiskPct = 0.015m,
-    int MaxOpenPositions = 3,
+    int? MaxOpenPositions = 3,
     decimal MinRewardRisk = 2.0m,
     decimal TaxSetAsideRate = 0.27m,
     int WashSaleWindowDays = 30,
@@ -54,7 +54,8 @@ public sealed record RulesSettings(
     decimal PullbackBandLow = -0.01m,
     decimal PullbackBandHigh = 0.02m,
     decimal ExtendedThreshold = 0.05m,
-    RiskBasis RiskBasis = RiskBasis.StartingCapital)
+    RiskBasis RiskBasis = RiskBasis.StartingCapital,
+    bool EnforceCash = true)
 {
     public static RulesSettings Default { get; } = new();
 }

@@ -4,7 +4,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Trades } from "./Trades";
 import { swingTradeApi } from "../../api/swingTradeApi";
-import { renderScreen, row, sizerResult, trade, type Persona } from "../../test/utils";
+import { renderScreen, row, sizerResult, strategy, trade, type Persona } from "../../test/utils";
 
 vi.mock("../../api/swingTradeApi", () => ({
   swingTradeApi: {
@@ -16,6 +16,7 @@ vi.mock("../../api/swingTradeApi", () => ({
     cancelTrade: vi.fn(),
     size: vi.fn(),
     watchlist: vi.fn(),
+    strategies: vi.fn(),
   },
 }));
 
@@ -97,6 +98,7 @@ const rowOf = (ticker: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   api.trades.mockResolvedValue([planned, open, closed, hot]);
+  api.strategies.mockResolvedValue([]);
   api.watchlist.mockResolvedValue([row({ ticker: "XLK" }), row({ ticker: "QQQ" })]);
 });
 
@@ -411,5 +413,20 @@ describe("Trades", () => {
     api.trades.mockRejectedValue(httpError(500));
     renderTrades();
     expect(await screen.findByText("Could not load trades")).toBeInTheDocument();
+  });
+});
+
+describe("Trades by strategy", () => {
+  it("badges each row and filters the list", async () => {
+    api.strategies.mockResolvedValue([strategy(), strategy({ key: "B", name: "Closer stop", isDefault: false })]);
+    api.trades.mockResolvedValue([open, trade({ ...open, id: 20, ticker: "SPY", strategy: "B" })]);
+    const user = userEvent.setup();
+    renderScreen(<Trades />);
+
+    expect((await screen.findAllByTestId("strategy-badge")).map((b) => b.textContent)).toEqual(["A", "B"]);
+    await user.selectOptions(screen.getByLabelText("Strategy"), "B");
+
+    expect(screen.getAllByTestId("strategy-badge")).toHaveLength(1);
+    expect(screen.queryByText("QQQ")).not.toBeInTheDocument();
   });
 });

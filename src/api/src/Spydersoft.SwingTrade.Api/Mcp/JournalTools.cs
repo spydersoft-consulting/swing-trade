@@ -10,6 +10,7 @@ using Spydersoft.SwingTrade.Contracts.Refresh;
 using Spydersoft.SwingTrade.Contracts.Sizer;
 using Spydersoft.SwingTrade.Contracts.Trades;
 using Spydersoft.SwingTrade.Contracts.Watchlist;
+using Spydersoft.SwingTrade.Data.Entities;
 using Spydersoft.SwingTrade.Rules;
 
 namespace Spydersoft.SwingTrade.Api.Mcp;
@@ -30,6 +31,7 @@ public class JournalTools(
     NoteService notes,
     RefreshService refresh,
     RefreshSchedule schedule,
+    StrategyService strategies,
     McpEnvelopeFactory envelope)
 {
     public const int MaxBars = BarsQuery.MaxDays;
@@ -41,10 +43,26 @@ public class JournalTools(
         " You are giving a review against the owner's own rules, not making decisions for them. Signals are informational, not investment advice. " +
         "Quote the numbers this tool returns exactly; do not calculate your own.";
 
+    internal const string StrategyHelp = "Strategy key from list_strategies. Omit for the default strategy.";
+
+    [McpServerTool(Name = "list_strategies", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("The strategies: each is a stop and target rule with its own open-position limit, cash enforcement, starting capital and results. One is the default, used when a call names none." + Notice)]
+    public async Task<string> ListStrategies(CancellationToken ct) =>
+        await envelope.WrapAsync(await strategies.ListAsync(ct), ct: ct);
+
     [McpServerTool(Name = "get_dashboard", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Realized P&L, account value, cash, cash reserved by planned orders, tax set-aside, win rate, average R, profit factor, open positions, capital at work, risk at stops, results by setup and the SPY comparison." + Notice)]
-    public async Task<string> GetDashboard(CancellationToken ct) =>
-        await envelope.WrapAsync(await dashboard.GetAsync(ct), ct: ct);
+    [Description("Realized P&L, account value, cash, cash reserved by planned orders, tax set-aside, win rate, average R, profit factor, open positions, capital at work, risk at stops, results by setup and the SPY comparison, all for one strategy. With compare true, instead one row per strategy (closed and open trades, win rate, average R, profit factor, net P&L, plan adherence); never add the rows together." + Notice)]
+    public async Task<string> GetDashboard(
+        [Description(StrategyHelp)] string? strategy = null,
+        [Description("True for the side-by-side comparison of all strategies.")] bool compare = false,
+        CancellationToken ct = default)
+    {
+        if (compare)
+            return await envelope.WrapAsync(new { strategies = await dashboard.CompareAsync(ct) }, ct: ct);
+
+        var found = await FindStrategyAsync(strategies, strategy, ct);
+        return await envelope.WrapAsync(await dashboard.GetAsync(found, ct), ct: ct, strategy: found);
+    }
 
     [McpServerTool(Name = "get_watchlist", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("One row per ticker: last close, MA20, MA50, percent versus the 20-day average, Trend, Signal, re-entry date after a wash-sale loss, and a stale flag. Same values as the Watchlist screen, Pullback candidates first." + Notice)]
@@ -57,7 +75,7 @@ public class JournalTools(
     }
 
     [McpServerTool(Name = "get_instrument", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("One ticker: its watchlist row, any open or planned trade, wash-sale status, and its last 5 completed closes." + Notice)]
+    [Description("One ticker: its watchlist row, every open or planned trade (at most one per strategy), wash-sale status (default strategy), and its last 5 completed closes." + Notice)]
     public async Task<string> GetInstrument([Description("Ticker symbol, for example XLE.")] string ticker, CancellationToken ct = default)
     {
         var key = InstrumentService.Normalize(ticker);
@@ -121,12 +139,13 @@ public class JournalTools(
     public async Task<string> ListTrades(
         [Description("Planned, Open, Closed or Cancelled.")] string? status = null,
         [Description("Ticker symbol.")] string? ticker = null,
+        [Description("Strategy key from list_strategies. Omit for every strategy.")] string? strategy = null,
         [Description("Earliest open date, yyyy-MM-dd.")] string? from = null,
         [Description("Latest open date, yyyy-MM-dd.")] string? to = null,
         [Description("Maximum trades returned (1 to 100, default 100).")] int limit = MaxTrades,
         CancellationToken ct = default)
     {
-        var query = new TradeListQuery { Ticker = ticker };
+        var query = new TradeListQuery { Ticker = ticker, Strategy = await FilterKeyAsync(strategies, strategy, ct) };
         if (!string.IsNullOrWhiteSpace(status))
         {
             if (!Enum.TryParse<TradeStatus>(status.Trim(), ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
@@ -156,17 +175,18 @@ public class JournalTools(
             From = trade.OpenDate ?? DateOnly.FromDateTime(trade.CreatedAt.UtcDateTime),
             To = trade.ExitDate
         };
-        var tradeNotes = await notes.ListAsync(query, ct);
+        var tradeNotes = (await notes.ListAsync(query, ct)).Where(n => n.Strategy is null || n.Strategy == trade.Strategy).ToList();
         return await envelope.WrapAsync(new { trade, notes = tradeNotes, entryTrendSignal = (object?)null }, trade.Ticker, ct: ct);
     }
 
     [McpServerTool(Name = "size_position", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("The position sizer: shares by risk, cap and cash, cost, risk dollars, reward:risk, MaxEntryForMinRR, verdict (with a SKIP reason) and warning. Give entry, stop and target; or give a ticker and omit entry to use its last completed close as the entry. A pure calculation; nothing is saved." + Notice)]
+    [Description("The position sizer: shares by risk, cap and cash, cost, risk dollars, reward:risk, MaxEntryForMinRR, verdict (with a SKIP reason) and warning, under one strategy. Give entry, stop and target; or give a ticker and omit entry to use its last completed close, and omit stop or target to use the strategy's rule. A pure calculation; nothing is saved." + Notice)]
     public async Task<string> SizePosition(
-        [Description("Stop price (must be below entry).")] decimal stop,
-        [Description("Target price.")] decimal target,
+        [Description("Stop price (must be below entry). Omit with a ticker to use the strategy's rule.")] decimal? stop = null,
+        [Description("Target price. Omit with a ticker to use the strategy's rule.")] decimal? target = null,
         [Description("Entry (limit) price. Omit with a ticker to use the last completed close.")] decimal? entry = null,
-        [Description("Ticker symbol; optional when entry is given.")] string? ticker = null,
+        [Description("Ticker symbol; optional when entry, stop and target are given.")] string? ticker = null,
+        [Description(StrategyHelp)] string? strategy = null,
         CancellationToken ct = default)
     {
         var entrySource = "provided";
@@ -182,8 +202,9 @@ public class JournalTools(
         }
 
         var result = McpEnvelopeFactory.Unwrap(
-            await sizer.SizeAsync(new SizerRequest { Ticker = key, Entry = entry.Value, Stop = stop, Target = target }, ct), "Sizer input");
-        return await envelope.WrapAsync(new { entrySource, sizing = result }, key, ct: ct);
+            await sizer.SizeAsync(new SizerRequest { Ticker = key, Entry = entry.Value, Stop = stop, Target = target, Strategy = strategy }, ct), "Sizer input");
+        var used = await FindStrategyAsync(strategies, result.Strategy, ct);
+        return await envelope.WrapAsync(new { entrySource, sizing = result }, key, ct: ct, strategy: used);
     }
 
     [McpServerTool(Name = "get_settings", ReadOnly = true, Idempotent = true, OpenWorld = false)]
@@ -212,14 +233,20 @@ public class JournalTools(
     }
 
     [McpServerTool(Name = "list_notes", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Journal entries and the pass log, newest first, at most 100 per call. Filter by dates (yyyy-MM-dd) and kind (Pass, Review, General)." + Notice)]
+    [Description("Journal entries and the pass log, newest first, at most 100 per call. Filter by dates (yyyy-MM-dd) kind (Pass, Review, General) and strategy." + Notice)]
     public async Task<string> ListNotes(
         [Description("Earliest date, yyyy-MM-dd.")] string? from = null,
         [Description("Latest date, yyyy-MM-dd.")] string? to = null,
         [Description("Pass, Review or General.")] string? kind = null,
+        [Description("Strategy key from list_strategies. Omit for every strategy.")] string? strategy = null,
         CancellationToken ct = default)
     {
-        var query = new NoteListQuery { From = ParseDate(from, nameof(from)), To = ParseDate(to, nameof(to)) };
+        var query = new NoteListQuery
+        {
+            From = ParseDate(from, nameof(from)),
+            To = ParseDate(to, nameof(to)),
+            Strategy = await FilterKeyAsync(strategies, strategy, ct)
+        };
         if (!string.IsNullOrWhiteSpace(kind))
         {
             if (!Enum.TryParse<NoteKind>(kind.Trim(), ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
@@ -230,6 +257,15 @@ public class JournalTools(
         var all = await notes.ListAsync(query, ct);
         return await envelope.WrapAsync(new { totalCount = all.Count, notes = all.Take(MaxNotes).ToList() }, ct: ct);
     }
+
+    private static async Task<Strategy?> FindStrategyAsync(StrategyService strategies, string? key, CancellationToken ct)
+    {
+        var found = await strategies.FindAsync(key, ct);
+        return found is null && !string.IsNullOrWhiteSpace(key) ? throw new McpException($"Unknown strategy {key.Trim()}.") : found;
+    }
+
+    private static async Task<string?> FilterKeyAsync(StrategyService strategies, string? key, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(key) ? null : (await FindStrategyAsync(strategies, key, ct))!.Key;
 
     internal static DateOnly TodayInNewYork(TimeProvider clock) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(BarCompletion.MarketTimeZoneId)).DateTime);
@@ -260,7 +296,8 @@ public class JournalWriteTools(NoteService notes, TradeService trades)
         [Description("Note date, yyyy-MM-dd.")] string date,
         [Description("Pass, Review or General.")] string kind,
         [Description("The note text.")] string text,
-        [Description("Optional trade id; the note is filed under that trade's ticker.")] int? tradeId = null,
+        [Description("Optional trade id; the note is filed under that trade's ticker and strategy.")] int? tradeId = null,
+        [Description("Strategy key from list_strategies. Omit for the trade's strategy, or the default one.")] string? strategy = null,
         CancellationToken ct = default)
     {
         var parsedDate = JournalTools.ParseDate(date, nameof(date)) ?? throw new McpException("date is required (yyyy-MM-dd).");
@@ -269,10 +306,14 @@ public class JournalWriteTools(NoteService notes, TradeService trades)
 
         string? ticker = null;
         if (tradeId is { } id)
-            ticker = McpEnvelopeFactory.Unwrap(await trades.GetAsync(id, ct), $"Trade {id}").Ticker;
+        {
+            var trade = McpEnvelopeFactory.Unwrap(await trades.GetAsync(id, ct), $"Trade {id}");
+            ticker = trade.Ticker;
+            strategy ??= trade.Strategy;
+        }
 
         var created = McpEnvelopeFactory.Unwrap(
-            await notes.CreateAsync(new CreateNoteRequest { Date = parsedDate, Kind = parsedKind, Text = text, Ticker = ticker }, ct), "Note");
+            await notes.CreateAsync(new CreateNoteRequest { Date = parsedDate, Kind = parsedKind, Text = text, Ticker = ticker, Strategy = strategy }, ct), "Note");
         return System.Text.Json.JsonSerializer.Serialize(created, McpEnvelopeFactory.Json);
     }
 }

@@ -25,4 +25,5 @@ public sealed record SizerResultDto(
     bool IsOk,
     string? Warning,
     decimal AvailableCash,
-    int OpenCount);
+    int OpenCount,
+    string Strategy);

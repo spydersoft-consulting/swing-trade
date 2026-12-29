@@ -14,6 +14,7 @@ public static class McpExtensions
     public static IServiceCollection AddSwingTradeApplicationServices(this IServiceCollection services)
     {
         services.AddScoped<SettingsService>();
+        services.AddScoped<StrategyService>();
         services.AddScoped<InstrumentService>();
         services.AddScoped<TradeService>();
         services.AddScoped<NoteService>();

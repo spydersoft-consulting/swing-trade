@@ -42,13 +42,14 @@ public class SeedAndDashboardTests
         using var ctx = await TestHarness.SeededAsync();
         var tradeId = (await ctx.Db.Trades.SingleAsync()).Id;
         await ctx.Trades.DeleteAsync(tradeId);
-        (await ctx.Db.Settings.SingleAsync()).StartingCapital = 5000m;
+        (await ctx.DefaultStrategyAsync()).StartingCapital = 5000m;
         await ctx.Db.SaveChangesAsync();
 
         await DatabaseSeeder.SeedAsync(ctx.Db, ctx.Clock);
 
         Assert.That(await ctx.Db.Trades.CountAsync(), Is.EqualTo(0));
-        Assert.That((await ctx.Db.Settings.SingleAsync()).StartingCapital, Is.EqualTo(5000m));
+        Assert.That((await ctx.DefaultStrategyAsync()).StartingCapital, Is.EqualTo(5000m));
+        Assert.That(await ctx.Db.Strategies.CountAsync(), Is.EqualTo(1));
     }
 
     [Test]

@@ -22,7 +22,7 @@ test("GET /settings returns the seeded defaults to a reader", async ({ api }) =>
 });
 
 test("PUT /settings as admin changes the row and the next GET returns it", async ({ api, settingsGuard }) => {
-  const update = { ...settingsGuard, maxOpenPositions: 5, taxSetAsideRate: 0.3 };
+  const update = { ...settingsGuard, taxSetAsideRate: 0.3 };
 
   const put = await json<SettingsDto>(await api.admin.put("/api/v1/settings", { data: update }));
   const get = await json<SettingsDto>(await api.reader.get("/api/v1/settings"));
@@ -33,19 +33,19 @@ test("PUT /settings as admin changes the row and the next GET returns it", async
 
 test("PUT /settings rejects invalid values with 400 field errors", async ({ api, settingsGuard }) => {
   const response = await api.admin.put("/api/v1/settings", {
-    data: { ...settingsGuard, startingCapital: 0, maxRiskPct: 2, maxOpenPositions: 0, minRewardRisk: -1, pullbackBandLow: 0.5 },
+    data: { ...settingsGuard, maxRiskPct: 2, minRewardRisk: -1, pullbackBandLow: 0.5 },
   });
 
-  await expectFieldErrors(response, "StartingCapital", "MaxRiskPct", "MaxOpenPositions", "MinRewardRisk", "PullbackBandLow");
+  await expectFieldErrors(response, "MaxRiskPct", "MinRewardRisk", "PullbackBandLow");
   expect(await json<SettingsDto>(await api.reader.get("/api/v1/settings"))).toEqual(settingsGuard);
 });
 
 test("PUT /settings is admin only", async ({ api, settingsGuard }) => {
   for (const persona of ["reader", "trader"] as const) {
-    const response = await api[persona].put("/api/v1/settings", { data: { ...settingsGuard, maxOpenPositions: 9 } });
+    const response = await api[persona].put("/api/v1/settings", { data: { ...settingsGuard, taxSetAsideRate: 0.4 } });
     expect(response.status(), persona).toBe(403);
   }
-  expect((await json<SettingsDto>(await api.reader.get("/api/v1/settings"))).maxOpenPositions).toBe(settingsGuard.maxOpenPositions);
+  expect((await json<SettingsDto>(await api.reader.get("/api/v1/settings"))).taxSetAsideRate).toBe(settingsGuard.taxSetAsideRate);
 });
 
 test("a settings change is used by the very next sizer call", async ({ api, settingsGuard }) => {

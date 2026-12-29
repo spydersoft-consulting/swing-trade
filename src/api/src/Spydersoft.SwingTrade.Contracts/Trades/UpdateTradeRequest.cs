@@ -9,6 +9,10 @@ public class UpdateTradeRequest
     [MaxLength(16)]
     public string Ticker { get; set; } = string.Empty;
 
+    /// <summary>Strategy key; omitted keeps the current strategy.</summary>
+    [MaxLength(16)]
+    public string? Strategy { get; set; }
+
     public TradeSetup Setup { get; set; } = TradeSetup.Pullback;
     public DateOnly? OpenDate { get; set; }
     public int Shares { get; set; }

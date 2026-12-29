@@ -170,7 +170,7 @@ public class WatchlistServiceTests
         var s = await _ctx.Settings.GetAsync();
         var update = new UpdateSettingsRequest
         {
-            StartingCapital = s.StartingCapital, MaxRiskPct = s.MaxRiskPct, MaxOpenPositions = s.MaxOpenPositions,
+            MaxRiskPct = s.MaxRiskPct,
             MinRewardRisk = s.MinRewardRisk, TaxSetAsideRate = s.TaxSetAsideRate, WashSaleWindowDays = s.WashSaleWindowDays,
             MaxPositionPct = s.MaxPositionPct, PullbackBandLow = s.PullbackBandLow, PullbackBandHigh = 0.04m,
             ExtendedThreshold = s.ExtendedThreshold, RiskBasis = s.RiskBasis

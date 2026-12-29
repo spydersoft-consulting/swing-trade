@@ -7,6 +7,7 @@ export const METADATA_PATH = "/.well-known/oauth-protected-resource";
 
 export const MCP_READ_TOOLS = [
   "get_dashboard",
+  "list_strategies",
   "get_watchlist",
   "get_instrument",
   "get_bars",

@@ -8,9 +8,7 @@ public class Settings
     public const int SingletonId = 1;
 
     public int Id { get; set; } = SingletonId;
-    public decimal StartingCapital { get; set; }
     public decimal MaxRiskPct { get; set; }
-    public int MaxOpenPositions { get; set; }
     public decimal MinRewardRisk { get; set; }
     public decimal TaxSetAsideRate { get; set; }
     public int WashSaleWindowDays { get; set; }

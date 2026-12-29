@@ -6,13 +6,13 @@ using Spydersoft.SwingTrade.Api.Services;
 namespace Spydersoft.SwingTrade.Api.Mcp;
 
 [McpServerResourceType]
-public class JournalResources(SettingsService settings)
+public class JournalResources(SettingsService settings, StrategyService strategies)
 {
     public const string RulesUri = "journal://rules";
 
     [McpServerResource(UriTemplate = RulesUri, Name = "rules", Title = "Swing trade rule set", MimeType = "text/plain")]
     [Description("The owner's full rule set in plain text: trend and signal definitions, sizer formulas, the wash-sale rule and the current Settings values. Read it before giving an opinion.")]
-    public async Task<string> Rules(CancellationToken ct) => RulesText.Build(await settings.GetRulesAsync(ct));
+    public async Task<string> Rules(CancellationToken ct) => RulesText.Build(await settings.GetRulesAsync(ct), await strategies.ListAsync(ct));
 }
 
 [McpServerPromptType]
@@ -29,6 +29,7 @@ public class JournalPrompts(TradeService trades)
 
         1. Read {JournalResources.RulesUri} first so your judgement is anchored to my real rules.
         2. Call get_dashboard, get_watchlist, list_trades with status Open, list_trades with status Planned, and list_notes for the last 7 days.
+           Those dashboard figures are the default strategy's. If list_strategies shows others, also call get_dashboard with compare true, and never add strategies together.
         3. Check dataStatus and asOf on every result. If anything is stale, say so before anything else.
         4. List every ticker whose Signal is "Pullback candidate". For each one, call get_levels for the swing low and prior high as stop and target candidates, ask me for my entry, stop and target (or offer the last close as the entry), then call size_position and report shares, cost, risk, reward:risk, MaxEntryForMinRR and the verdict.
         5. Flag wash-sale conflicts (get_instrument shows the re-entry date) and any open position that breaks my limits.

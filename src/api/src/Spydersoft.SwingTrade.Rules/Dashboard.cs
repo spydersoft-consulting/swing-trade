@@ -94,7 +94,7 @@ public static class DashboardCalculator
             TaxSetAside: taxSetAside,
             AfterTaxPnl: realized - taxSetAside,
             OpenCount: open.Count,
-            OpenCountOverLimit: open.Count > s.MaxOpenPositions,
+            OpenCountOverLimit: s.MaxOpenPositions is { } limit && open.Count > limit,
             CapitalAtWork: openCost,
             CapitalAtWorkPct: openCost / s.StartingCapital,
             RiskAtStops: riskAtStops,

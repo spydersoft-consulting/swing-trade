@@ -9,6 +9,8 @@ import type {
   DeleteApiV1TradesByIdResponses,
   GetApiV1AuthInfoData,
   GetApiV1AuthInfoResponses,
+  GetApiV1DashboardComparisonData,
+  GetApiV1DashboardComparisonResponses,
   GetApiV1DashboardData,
   GetApiV1DashboardResponses,
   GetApiV1ExportTradesCsvData,
@@ -31,6 +33,8 @@ import type {
   GetApiV1RefreshRunsResponses,
   GetApiV1SettingsData,
   GetApiV1SettingsResponses,
+  GetApiV1StrategiesData,
+  GetApiV1StrategiesResponses,
   GetApiV1TradesByIdData,
   GetApiV1TradesByIdResponses,
   GetApiV1TradesData,
@@ -49,6 +53,8 @@ import type {
   PostApiV1RefreshResponses,
   PostApiV1SizerData,
   PostApiV1SizerResponses,
+  PostApiV1StrategiesData,
+  PostApiV1StrategiesResponses,
   PostApiV1TradesByIdCancelData,
   PostApiV1TradesByIdCancelResponses,
   PostApiV1TradesByIdCloseData,
@@ -63,6 +69,8 @@ import type {
   PutApiV1InstrumentsByTickerResponses,
   PutApiV1SettingsData,
   PutApiV1SettingsResponses,
+  PutApiV1StrategiesByKeyData,
+  PutApiV1StrategiesByKeyResponses,
   PutApiV1TradesByIdData,
   PutApiV1TradesByIdResponses,
 } from "./types.gen";
@@ -100,6 +108,15 @@ export const getApiV1Dashboard = <ThrowOnError extends boolean = false>(
   (options?.client ?? client).get<GetApiV1DashboardResponses, unknown, ThrowOnError>({
     responseType: "json",
     url: "/api/v1/dashboard",
+    ...options,
+  });
+
+export const getApiV1DashboardComparison = <ThrowOnError extends boolean = false>(
+  options?: Options<GetApiV1DashboardComparisonData, ThrowOnError>,
+): RequestResult<GetApiV1DashboardComparisonResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<GetApiV1DashboardComparisonResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    url: "/api/v1/dashboard/comparison",
     ...options,
   });
 
@@ -308,6 +325,41 @@ export const postApiV1Sizer = <ThrowOnError extends boolean = false>(
   (options.client ?? client).post<PostApiV1SizerResponses, unknown, ThrowOnError>({
     responseType: "json",
     url: "/api/v1/sizer",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const getApiV1Strategies = <ThrowOnError extends boolean = false>(
+  options?: Options<GetApiV1StrategiesData, ThrowOnError>,
+): RequestResult<GetApiV1StrategiesResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<GetApiV1StrategiesResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    url: "/api/v1/strategies",
+    ...options,
+  });
+
+export const postApiV1Strategies = <ThrowOnError extends boolean = false>(
+  options: Options<PostApiV1StrategiesData, ThrowOnError>,
+): RequestResult<PostApiV1StrategiesResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<PostApiV1StrategiesResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    url: "/api/v1/strategies",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const putApiV1StrategiesByKey = <ThrowOnError extends boolean = false>(
+  options: Options<PutApiV1StrategiesByKeyData, ThrowOnError>,
+): RequestResult<PutApiV1StrategiesByKeyResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).put<PutApiV1StrategiesByKeyResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    url: "/api/v1/strategies/{key}",
     ...options,
     headers: {
       "Content-Type": "application/json",

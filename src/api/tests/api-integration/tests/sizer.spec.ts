@@ -76,8 +76,8 @@ test("stop at or above entry is the verdict 'Stop must be below entry', not an e
 });
 
 test("three open positions add a warning but do not change the verdict", async ({ api, tracked }) => {
-  for (let i = 0; i < 3; i++) {
-    await tracked.trade({ ticker: "XLF", status: "Open", openDate: "2026-10-09", shares: 1, entryPrice: 50, stopPrice: 49, targetPrice: 53 });
+  for (const ticker of ["XLF", "XLK", "XLV"]) {
+    await tracked.trade({ ticker, status: "Open", openDate: "2026-10-09", shares: 1, entryPrice: 50, stopPrice: 49, targetPrice: 53 });
   }
 
   const r = await size(api, 62.34, 61.4, 65.9);

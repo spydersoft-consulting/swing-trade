@@ -21,7 +21,7 @@ public class McpTests
     private static readonly string[] ReadTools =
     [
         "get_dashboard", "get_watchlist", "get_instrument", "get_bars", "list_trades", "get_trade",
-        "size_position", "get_settings", "get_refresh_status", "list_notes", "get_levels"
+        "size_position", "get_settings", "get_refresh_status", "list_notes", "get_levels", "list_strategies"
     ];
 
     private static readonly DateOnly Friday = new(2026, 10, 9);
@@ -227,6 +227,43 @@ public class McpTests
     }
 
     [Test]
+    public async Task Strategies_AreListedUsedByTheWriteToolsAndCompared()
+    {
+        await using var host = await StartAsync(new() { ["Mcp:EnableJournalWrites"] = "true" }, async db =>
+        {
+            await SeedMarketAsync(db);
+            db.Strategies.Add(new Strategy
+            {
+                Key = "B", Name = "Two R", Active = true, EnforceCash = false, StartingCapital = 10_000m, StopLookback = 20, TargetRMultiple = 2m
+            });
+            await db.SaveChangesAsync();
+        });
+        var client = host.CreateClient();
+        var trader = Token(roles: McpAndTrader);
+
+        // XLE's newest close is 75.00 and the lowest of the last 20 is 73.10.
+        var logged = ToolPayload(await ToolAsync(client, "log_planned_trade", new { ticker = "XLE", entry = 75m, strategy = "b" }, trader));
+        var listed = await ToolDataAsync(host, "list_trades", new { strategy = "B" });
+        var instrument = await ToolDataAsync(host, "get_instrument", new { ticker = "XLE" });
+        var strategies = await ToolDataAsync(host, "list_strategies");
+        var comparison = await ToolDataAsync(host, "get_dashboard", new { compare = true });
+        var unknown = await ToolAsync(client, "get_dashboard", new { strategy = "Z" }, trader);
+
+        var trade = logged.GetProperty("trade");
+        Assert.Multiple(() =>
+        {
+            Assert.That(trade.GetProperty("strategy").GetString(), Is.EqualTo("B"));
+            Assert.That(trade.GetProperty("stopPrice").GetDecimal(), Is.EqualTo(73.1m));
+            Assert.That(trade.GetProperty("targetPrice").GetDecimal(), Is.EqualTo(78.8m));
+            Assert.That(listed!["totalCount"]!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(instrument!["openOrPlannedTrades"]!.AsArray(), Has.Count.EqualTo(1));
+            Assert.That(strategies!.AsArray().Select(s => s!["key"]!.GetValue<string>()), Is.EqualTo(new[] { "A", "B" }));
+            Assert.That(comparison!["strategies"]!.AsArray(), Has.Count.EqualTo(2));
+            Assert.That(unknown.GetProperty("result").GetProperty("isError").GetBoolean(), Is.True);
+        });
+    }
+
+    [Test]
     public async Task LogPlannedTrade_WhenTheSizerSaysSkip_SavesNothing()
     {
         await using var host = await StartAsync(new() { ["Mcp:EnableJournalWrites"] = "true" }, SeedMarketAsync);
@@ -266,12 +303,12 @@ public class McpTests
         db.Trades.AddRange(
             new Trade
             {
-                Ticker = "XLE", Status = TradeStatus.Planned, Setup = TradeSetup.Pullback, Shares = 10, EntryPrice = 62.82m, StopPrice = 61.40m,
+                StrategyId = 1, Ticker = "XLE", Status = TradeStatus.Planned, Setup = TradeSetup.Pullback, Shares = 10, EntryPrice = 62.82m, StopPrice = 61.40m,
                 TargetPrice = 65.90m, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch
             },
             new Trade
             {
-                Ticker = "XLE", Status = TradeStatus.Open, Setup = TradeSetup.Pullback, OpenDate = Friday, Shares = 10, EntryPrice = 62.82m,
+                StrategyId = 1, Ticker = "XLE", Status = TradeStatus.Open, Setup = TradeSetup.Pullback, OpenDate = Friday, Shares = 10, EntryPrice = 62.82m,
                 StopPrice = 61.40m, TargetPrice = 65.90m, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch
             });
         await db.SaveChangesAsync();
@@ -516,7 +553,7 @@ public class McpTests
             {
                 db.Trades.Add(new Trade
                 {
-                    Ticker = "XLK", Status = TradeStatus.Closed, Setup = TradeSetup.Pullback, OpenDate = new DateOnly(2026, 1, 1).AddDays(i),
+                    StrategyId = 1, Ticker = "XLK", Status = TradeStatus.Closed, Setup = TradeSetup.Pullback, OpenDate = new DateOnly(2026, 1, 1).AddDays(i),
                     Shares = 1, EntryPrice = 10, StopPrice = 9, TargetPrice = 13, ExitPrice = 11, ExitDate = new DateOnly(2026, 1, 2).AddDays(i),
                     CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch
                 });
@@ -642,7 +679,7 @@ public class McpTests
         {
             db.Trades.Add(new Trade
             {
-                Ticker = "XLK", Status = TradeStatus.Open, Setup = TradeSetup.Other, OpenDate = Friday, Shares = 1,
+                StrategyId = 1, Ticker = "XLK", Status = TradeStatus.Open, Setup = TradeSetup.Other, OpenDate = Friday, Shares = 1,
                 EntryPrice = 1553.55m, StopPrice = 1500m, TargetPrice = 1700m, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch
             });
             await db.SaveChangesAsync();
@@ -672,7 +709,8 @@ public class McpTests
         {
             ("get_dashboard", null), ("get_watchlist", null), ("get_instrument", new { ticker = "XLE" }), ("get_bars", new { ticker = "XLE" }),
             ("list_trades", null), ("get_trade", new { id = 1 }), ("size_position", new { entry = 62.82m, stop = 61.40m, target = 65.90m }),
-            ("get_settings", null), ("get_refresh_status", null), ("list_notes", null), ("get_levels", new { ticker = "XLE" })
+            ("get_settings", null), ("get_refresh_status", null), ("list_notes", null), ("get_levels", new { ticker = "XLE" }),
+            ("list_strategies", null)
         };
         Assert.That(calls.Select(c => c.Tool), Is.EquivalentTo(ReadTools));
         foreach (var (tool, args) in calls)
@@ -720,7 +758,7 @@ public class McpTests
             row.PullbackBandHigh = 0.0345m;
             row.ExtendedThreshold = 0.0777m;
             row.MinRewardRisk = 2.5m;
-            row.StartingCapital = 3500m;
+            (await db.Strategies.SingleAsync()).StartingCapital = 3500m;
             row.WashSaleWindowDays = 45;
             await db.SaveChangesAsync();
             return 0;

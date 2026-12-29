@@ -1,21 +1,53 @@
 using Microsoft.EntityFrameworkCore;
 using Spydersoft.SwingTrade.Contracts.Dashboard;
+using Spydersoft.SwingTrade.Contracts.Strategies;
 using Spydersoft.SwingTrade.Data;
 using Spydersoft.SwingTrade.Data.Entities;
 using Spydersoft.SwingTrade.Rules;
 
 namespace Spydersoft.SwingTrade.Api.Services;
 
-public class DashboardService(SwingTradeDbContext db, SettingsService settings)
+public class DashboardService(SwingTradeDbContext db, SettingsService settings, StrategyService strategies)
 {
-    public async Task<DashboardDto> GetAsync(CancellationToken ct = default)
+    /// <summary>The default strategy's dashboard.</summary>
+    public async Task<DashboardDto> GetAsync(CancellationToken ct = default) =>
+        await GetAsync(await strategies.FindAsync(null, ct), ct);
+
+    public async Task<ServiceResult<DashboardDto>> GetForAsync(string? strategyKey, CancellationToken ct = default)
     {
-        var s = await settings.GetRulesAsync(ct);
-        var trades = await db.Trades.AsNoTracking().ToListAsync(ct);
+        var strategy = await strategies.FindAsync(strategyKey, ct);
+        return strategy is null && !string.IsNullOrWhiteSpace(strategyKey)
+            ? ServiceResult<DashboardDto>.NotFound()
+            : ServiceResult<DashboardDto>.Ok(await GetAsync(strategy, ct));
+    }
+
+    /// <summary>A strategy's dashboard over its own trades only.</summary>
+    public async Task<DashboardDto> GetAsync(Strategy? strategy, CancellationToken ct)
+    {
+        var s = await settings.GetRulesAsync(ct, strategy);
+        var id = strategy?.Id;
+        var trades = await db.Trades.AsNoTracking().Where(t => t.StrategyId == id).ToListAsync(ct);
         var benchmark = await LoadBenchmarkAsync(trades, ct);
 
         var metrics = DashboardCalculator.Compute(trades.Select(TradeMapping.ToDashboardTrade).ToList(), s, benchmark);
         return ToDto(metrics);
+    }
+
+    /// <summary>One row per strategy. Nothing is added up across them.</summary>
+    public async Task<List<StrategyComparisonDto>> CompareAsync(CancellationToken ct = default)
+    {
+        var all = await db.Strategies.AsNoTracking().OrderBy(s => s.Key).ToListAsync(ct);
+        var trades = await db.Trades.AsNoTracking().ToListAsync(ct);
+        var rows = new List<StrategyComparisonDto>();
+        foreach (var strategy in all)
+        {
+            var own = trades.Where(t => t.StrategyId == strategy.Id).Select(TradeMapping.ToDashboardTrade).ToList();
+            var m = DashboardCalculator.Compute(own, await settings.GetRulesAsync(ct, strategy), null);
+            rows.Add(new StrategyComparisonDto(strategy.Key, strategy.Name, strategy.Active, m.ClosedCount, m.OpenCount,
+                m.WinRate, m.AvgR, m.ProfitFactor, m.RealizedPnl, m.PlanAdherence));
+        }
+
+        return rows;
     }
 
     /// <summary>Benchmark close on (or just before) the first open date, and the latest benchmark close.</summary>

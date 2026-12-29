@@ -28,9 +28,7 @@ public static class DatabaseSeeder
             db.Settings.Add(new Settings
             {
                 Id = Settings.SingletonId,
-                StartingCapital = d.StartingCapital,
                 MaxRiskPct = d.MaxRiskPct,
-                MaxOpenPositions = d.MaxOpenPositions,
                 MinRewardRisk = d.MinRewardRisk,
                 TaxSetAsideRate = d.TaxSetAsideRate,
                 WashSaleWindowDays = d.WashSaleWindowDays,
@@ -43,6 +41,12 @@ public static class DatabaseSeeder
             await db.SaveChangesAsync(ct);
         }
 
+        if (!await db.Strategies.AnyAsync(ct))
+        {
+            db.Strategies.Add(Strategy.CreateDefault());
+            await db.SaveChangesAsync(ct);
+        }
+
         if (await db.Instruments.AnyAsync(ct))
             return;
 
@@ -52,8 +56,10 @@ public static class DatabaseSeeder
             db.Instruments.Add(new Instrument { Ticker = ticker, Name = NameOf(ticker), Active = false });
 
         var now = clock.GetUtcNow();
+        var strategyId = await db.Strategies.Where(x => x.IsDefault).Select(x => x.Id).FirstAsync(ct);
         db.Trades.Add(new Trade
         {
+            StrategyId = strategyId,
             Ticker = "XLE",
             Status = TradeStatus.Closed,
             Setup = TradeSetup.Pullback,

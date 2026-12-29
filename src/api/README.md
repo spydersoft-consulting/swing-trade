@@ -28,7 +28,7 @@ The ingestion service and the scheduled hosted service are in `Api/Refresh`. The
 
 ## Endpoints and roles
 
-All routes are under `/api/v1` and need a token for audience `swingtrade` with a `role` claim (`docs/IDENTITY_SETUP.md`). Reader: every GET (including `GET /auth/info`, which tells the web UI who the caller is), `POST /sizer`, the CSV export. Trader (includes reader): create, edit, fill, close, cancel and delete trades, add notes, add or edit instruments. Admin (includes trader): `PUT /settings`, `POST /refresh`.
+All routes are under `/api/v1` and need a token for audience `swingtrade` with a `role` claim (`docs/IDENTITY_SETUP.md`). Reader: every GET (including `GET /auth/info`, which tells the web UI who the caller is), `POST /sizer`, the CSV export. Trader (includes reader): create, edit, fill, close, cancel and delete trades, add notes, add or edit instruments. Admin (includes trader): `PUT /settings`, `POST /strategies`, `PUT /strategies/{key}`, `POST /refresh`.
 
 | Route | Purpose |
 | --- | --- |
@@ -37,13 +37,15 @@ All routes are under `/api/v1` and need a token for audience `swingtrade` with a
 | `GET /auth/info` | The caller's subject, `swingtrade.*` roles, `canRead`/`canWrite`/`canAdmin`, and the role, policy and audience names. 403 for a user with no role |
 | `POST /sizer` | Shares by risk, cap and cash, cost, risk, reward:risk, max entry for the minimum, verdict, warning. Saves nothing |
 | `GET /export/trades.csv` | Trade log with computed fields, for tax time |
+| `GET /strategies`, `POST /strategies`, `PUT /strategies/{key}` | The stop/target rule sets, each with its own limits and capital. No delete; deactivate instead |
+| `GET /dashboard?strategy=` | One strategy's results (the default when omitted); `GET /dashboard/comparison` puts them side by side |
 | `GET /dashboard`, `/settings`, `/trades`, `/notes`, `/instruments`, `/refresh/runs` | As in `docs/BUILD_PLAN.md` |
 
 ## MCP endpoint for Claude
 
 `/mcp` is a Streamable HTTP MCP server (official C# SDK `ModelContextProtocol.AspNetCore`, stateless; there is no `initialize` handshake or session to keep). It lives in `Api/Mcp` and is a thin layer over the same services the controllers use. Design choices are DECISIONS #71 to #83; the identity-server and Helm side is in `docs/IDENTITY_SETUP.md`.
 
-- **Tools** (read-only): `get_dashboard`, `get_watchlist`, `get_instrument`, `get_bars` (max 120), `list_trades` (max 100), `get_trade`, `size_position`, `get_settings`, `get_refresh_status`, `list_notes`, `get_levels` (swing low and prior high from closes). Each returns `{ asOf, dataStatus, settings, data }`; `data` equals the matching REST response. `add_note` exists only with `Mcp:EnableAddNote=true` and then also needs `swingtrade.trader`. Write tools, each group behind its own flag and each needing `swingtrade.trader`: `add_note`; `record_pass`, `log_planned_trade` (sized by the sizer, refused on a SKIP verdict); `fill_trade`, `close_trade`, `cancel_trade`; `add_instrument`, `set_instrument_active`. None places an order.
+- **Tools** (read-only): `get_dashboard`, `get_watchlist`, `get_instrument`, `get_bars` (max 120), `list_trades` (max 100), `get_trade`, `size_position`, `get_settings`, `get_refresh_status`, `list_notes`, `get_levels` (swing low and prior high from closes), `list_strategies`. Trade, note, sizer and dashboard tools take an optional `strategy` key. Each returns `{ asOf, dataStatus, settings, data }`; `data` equals the matching REST response. `add_note` exists only with `Mcp:EnableAddNote=true` and then also needs `swingtrade.trader`. Write tools, each group behind its own flag and each needing `swingtrade.trader`: `add_note`; `record_pass`, `log_planned_trade` (sized by the sizer, refused on a SKIP verdict); `fill_trade`, `close_trade`, `cancel_trade`; `add_instrument`, `set_instrument_active`. None places an order.
 - **Resource** `journal://rules`: the rule set as plain text, generated from the Rules library constants and the live Settings.
 - **Prompts** `weekly_review` and `trade_postmortem(tradeId)`.
 - **Access**: bearer token from `Auth:Authority` with audience `swingtrade`, role `swingtrade.mcp`, and `sub` equal to `Mcp:OwnerSubject`. No token or a bad one is 401 with `WWW-Authenticate: Bearer resource_metadata="..."`; a valid token for anyone else is 403. Tokens are read from the Authorization header only. `/.well-known/oauth-protected-resource` (and `.../mcp`) serves the RFC 9728 metadata. Host allowlist (`Mcp:AllowedHosts`, 421), a rate limit (`Mcp:RequestsPerMinute`, 429), no CORS.

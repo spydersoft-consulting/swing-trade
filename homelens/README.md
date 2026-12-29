@@ -1,6 +1,6 @@
 # Swing Trade for HomeLens
 
-A [HomeLens](https://github.com/spydersoft-consulting/homelens) plugin showing the planned and open trades, and the holdings, in Swing Trade.
+A [HomeLens](https://github.com/spydersoft-consulting/homelens) plugin showing the default strategy's planned and open trades, and the holdings, in Swing Trade.
 
 | Widget | Shows | Options |
 | --- | --- | --- |

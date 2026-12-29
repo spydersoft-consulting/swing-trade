@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Spydersoft.SwingTrade.Contracts.Strategies;
 using Spydersoft.SwingTrade.Rules;
 
 namespace Spydersoft.SwingTrade.Api.Mcp;
@@ -14,11 +15,13 @@ public static class RulesText
     /// <summary>Invariant, no trailing zeros: 0.015 stays 0.015, 2000 stays 2000, 2.0 becomes 2.</summary>
     public static string Format(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
 
+    private static string Limit(RulesSettings s) => s.MaxOpenPositions?.ToString(CultureInfo.InvariantCulture) ?? "no limit";
+
     public static string Percent(decimal fraction) => Format(fraction * 100m) + "%";
 
     private static string Both(decimal fraction) => $"{Format(fraction)} ({Percent(fraction)})";
 
-    public static string Build(RulesSettings s)
+    public static string Build(RulesSettings s, IReadOnlyList<StrategyDto>? strategies = null)
     {
         ArgumentNullException.ThrowIfNull(s);
 
@@ -40,6 +43,18 @@ public static class RulesText
         Line($"- PctVs{sw} = Last / MA{sw} - 1.");
         Line($"- Fewer than {lw} bars -> Trend and Signal = '{Trend.InsufficientData.Display()}'.");
         Line();
+        Line("STRATEGIES");
+        Line("- A strategy is a stop and target rule with its own limits, capital, trades and results. Figures are never added across strategies.");
+        Line("- Stop = lowest completed Close in the stop lookback. Target = highest completed Close in the target lookback, or Entry + R * (Entry - Stop) rounded up to the next cent. Lookbacks include the latest completed bar.");
+        foreach (var x in strategies ?? [])
+        {
+            var target = x.TargetRMultiple is { } r ? $"{Format(r)}R" : $"{x.TargetLookback}-bar high close";
+            var limit = x.MaxOpenPositions?.ToString(CultureInfo.InvariantCulture) ?? "no limit";
+            var flags = (x.IsDefault ? ", default" : string.Empty) + (x.Active ? string.Empty : ", inactive");
+            Line($"- {x.Key} '{x.Name}'{flags}: stop {x.StopLookback}-bar low close; target {target}; max open {limit}; cash {(x.EnforceCash ? "enforced" : "not enforced")}; starting capital {Format(x.StartingCapital)}.");
+        }
+
+        Line();
         Line("TREND");
         Line($"- {Trend.Uptrend.Display()}: Last > MA{lw} AND MA{sw} > MA{lw}.");
         Line($"- {Trend.Downtrend.Display()}: Last < MA{lw} AND MA{sw} < MA{lw}.");
@@ -51,13 +66,13 @@ public static class RulesText
         Line($"3. {Signal.Avoid.Display()}: Trend = {Trend.Downtrend.Display()}.");
         Line($"4. {Signal.Watch.Display()}: anything else (an uptrend between {Both(s.PullbackBandHigh)} and {Both(s.ExtendedThreshold)} is Watch, not a candidate).");
         Line();
-        Line("POSITION SIZER (inputs: Entry, Stop, Target, optionally AvailableCash)");
+        Line("POSITION SIZER (inputs: Entry, Stop, Target, optionally AvailableCash; capital and limits below are the default strategy's)");
         Line($"- Capital = StartingCapital ({Format(s.StartingCapital)}), or the live AccountValue when RiskBasis = {nameof(RiskBasis.AccountValue)}. Current RiskBasis = {s.RiskBasis}.");
         Line($"- RiskBudget = Capital * MaxRiskPct ({Both(s.MaxRiskPct)}).");
         Line("- RiskPerShare = Entry - Stop (invalid when Stop >= Entry).");
         Line("- SharesByRisk = floor(RiskBudget / RiskPerShare).");
         Line($"- SharesByCap = floor(Capital * MaxPositionPct ({Both(s.MaxPositionPct)}) / Entry).");
-        Line("- SharesByCash = floor(AvailableCash / Entry) (only when supplied). Shares = min(SharesByRisk, SharesByCap, SharesByCash).");
+        Line("- SharesByCash = floor(AvailableCash / Entry) (only when the strategy enforces cash). Shares = min(SharesByRisk, SharesByCap, SharesByCash).");
         Line("- PositionCost = Shares * Entry. RiskDollars = Shares * RiskPerShare. RiskPct = RiskDollars / Capital.");
         Line("- RewardRisk = (Target - Entry) / RiskPerShare.");
         Line($"- MaxEntryForMinRR = (Target + MinRewardRisk * Stop) / (1 + MinRewardRisk), with MinRewardRisk = {Format(s.MinRewardRisk)}.");
@@ -69,7 +84,7 @@ public static class RulesText
         Line($"  4. '{PositionSizer.VerdictPositionCap}' when SharesByCap < 1");
         Line($"  5. '{PositionSizer.VerdictCash}' when SharesByCash < 1 (when supplied)");
         Line($"  6. '{PositionSizer.VerdictOk}' otherwise");
-        Line($"- Warning (does not change the verdict): count(Open) >= MaxOpenPositions ({s.MaxOpenPositions}).");
+        Line($"- Warning (does not change the verdict): count(Open) >= MaxOpenPositions ({Limit(s)}); none when there is no limit.");
         Line();
         Line("TRADE MATH");
         Line("- Position = Shares * Entry. RiskDollars = (Entry - Stop) * Shares. RiskPct = RiskDollars / Capital.");
@@ -84,14 +99,14 @@ public static class RulesText
         Line("DASHBOARD");
         Line("- RealizedPnL = sum PnL of Closed trades. AccountValue = StartingCapital + RealizedPnL. ReturnPct = RealizedPnL / StartingCapital.");
         Line($"- TaxSetAside = max(0, RealizedPnL) * TaxSetAsideRate ({Both(s.TaxSetAsideRate)}; an assumption, not tax advice). AfterTaxPnL = RealizedPnL - TaxSetAside.");
-        Line($"- OpenCount warns above MaxOpenPositions ({s.MaxOpenPositions}). CapitalAtWork = sum Position of Open trades. RiskAtStops = sum RiskDollars of Open trades.");
+        Line($"- OpenCount warns above MaxOpenPositions ({Limit(s)}). CapitalAtWork = sum Position of Open trades. RiskAtStops = sum RiskDollars of Open trades.");
         Line("- WinRate = count(PnL > 0) / ClosedCount. ProfitFactor = sum of wins / -(sum of losses), null with no losses. AvgR = mean RMultiple. PlanAdherence = count(FollowedPlan) / ClosedCount.");
         Line("- Benchmark: SPY return from the first trade's OpenDate to the latest close; YouMinusSPY = ReturnPct - SPY return.");
         Line();
         Line("CURRENT SETTINGS (live values; thresholds apply on the next read, no refresh needed)");
         Line($"- {nameof(RulesSettings.StartingCapital)} = {Format(s.StartingCapital)}");
         Line($"- {nameof(RulesSettings.MaxRiskPct)} = {Both(s.MaxRiskPct)}");
-        Line($"- {nameof(RulesSettings.MaxOpenPositions)} = {s.MaxOpenPositions}");
+        Line($"- {nameof(RulesSettings.MaxOpenPositions)} = {Limit(s)}");
         Line($"- {nameof(RulesSettings.MinRewardRisk)} = {Format(s.MinRewardRisk)}");
         Line($"- {nameof(RulesSettings.TaxSetAsideRate)} = {Both(s.TaxSetAsideRate)}");
         Line($"- {nameof(RulesSettings.WashSaleWindowDays)} = {s.WashSaleWindowDays}");
@@ -100,6 +115,7 @@ public static class RulesText
         Line($"- {nameof(RulesSettings.PullbackBandHigh)} = {Both(s.PullbackBandHigh)}");
         Line($"- {nameof(RulesSettings.ExtendedThreshold)} = {Both(s.ExtendedThreshold)}");
         Line($"- {nameof(RulesSettings.RiskBasis)} = {s.RiskBasis}");
+        Line($"- {nameof(RulesSettings.EnforceCash)} = {s.EnforceCash}");
         Line($"- Moving average windows: {sw} and {lw} days.");
         return sb.ToString();
     }

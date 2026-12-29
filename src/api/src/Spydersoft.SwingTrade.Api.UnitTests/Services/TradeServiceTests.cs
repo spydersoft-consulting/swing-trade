@@ -40,7 +40,7 @@ public class TradeServiceTests
         var s = await _ctx.Settings.GetAsync();
         var req = new UpdateSettingsRequest
         {
-            StartingCapital = s.StartingCapital, MaxRiskPct = s.MaxRiskPct, MaxOpenPositions = s.MaxOpenPositions,
+            MaxRiskPct = s.MaxRiskPct,
             MinRewardRisk = s.MinRewardRisk, TaxSetAsideRate = s.TaxSetAsideRate, WashSaleWindowDays = s.WashSaleWindowDays,
             MaxPositionPct = s.MaxPositionPct, PullbackBandLow = s.PullbackBandLow, PullbackBandHigh = s.PullbackBandHigh,
             ExtendedThreshold = s.ExtendedThreshold, RiskBasis = s.RiskBasis
@@ -307,15 +307,23 @@ public class TradeServiceTests
         Assert.That(all, Has.Count.EqualTo(2));
     }
 
+    // One live trade per ticker and strategy, so each probe is removed before the next.
+    private async Task<TradeDto> CreateAndRemoveAsync(DateOnly opened)
+    {
+        var trade = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", opened))).Value!;
+        await _ctx.Trades.DeleteAsync(trade.Id);
+        return trade;
+    }
+
     [Test]
     public async Task WashSale_FlagsAReentryWithinTheWindowOfALoss_ButNotOutsideOrAfterAWin()
     {
         await _ctx.AddClosedAsync("XLK", entry: 100m, exit: 95m, open: new DateOnly(2026, 9, 20), close: new DateOnly(2026, 10, 5));
 
-        var day30 = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", new DateOnly(2026, 11, 4)))).Value!;
-        var day31 = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", new DateOnly(2026, 11, 5)))).Value!;
-        var before30 = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", new DateOnly(2026, 9, 5)))).Value!;
-        var before31 = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", new DateOnly(2026, 9, 4)))).Value!;
+        var day30 = await CreateAndRemoveAsync(new DateOnly(2026, 11, 4));
+        var day31 = await CreateAndRemoveAsync(new DateOnly(2026, 11, 5));
+        var before30 = await CreateAndRemoveAsync(new DateOnly(2026, 9, 5));
+        var before31 = await CreateAndRemoveAsync(new DateOnly(2026, 9, 4));
         var afterWin = (await _ctx.Trades.CreateAsync(OpenTrade("XLE", new DateOnly(2026, 10, 14)))).Value!;
 
         Assert.Multiple(() =>
@@ -380,7 +388,7 @@ public class TradeServiceTests
         var fill = await _ctx.Trades.FillAsync(planned.Id, new FillTradeRequest { FillPrice = 1e20m, FillDate = new DateOnly(2026, 10, 12) });
         Assert.That(fill.Errors.Keys, Does.Contain("FillPrice"));
 
-        var open = (await _ctx.Trades.CreateAsync(OpenTrade("XLK", new DateOnly(2026, 10, 1)))).Value!;
+        var open = (await _ctx.Trades.CreateAsync(OpenTrade("XLE", new DateOnly(2026, 10, 1)))).Value!;
         var close = await _ctx.Trades.CloseAsync(open.Id, new CloseTradeRequest { ExitPrice = 1e20m, ExitDate = new DateOnly(2026, 10, 12), Lessons = new string('y', 4001) });
         Assert.That(close.Errors.Keys, Is.SupersetOf(new[] { "ExitPrice", "Lessons" }));
     }

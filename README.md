@@ -1,6 +1,6 @@
 # Swing Trade
 
-A personal swing-trading journal and screener. It replaces an Excel workbook: it stores trades and settings, downloads daily prices every weekday evening, and applies fixed, deterministic rules (20 and 50 day averages, Trend, Signal, position sizer, trade math, wash-sale flags, dashboard) so nobody types in a price. One owner, long-only US-listed ETFs, about an hour a week.
+A personal swing-trading journal and screener. Several strategies (stop/target rule sets) can run side by side on paper, each with its own trades, limits and results. It replaces an Excel workbook: it stores trades and settings, downloads daily prices every weekday evening, and applies fixed, deterministic rules (20 and 50 day averages, Trend, Signal, position sizer, trade math, wash-sale flags, dashboard) so nobody types in a price. One owner, long-only US-listed ETFs, about an hour a week.
 
 - **No AI at runtime.** Every number comes from the pure `Rules` library. The one AI touchpoint is a hosted, authenticated MCP endpoint (`/mcp`) so your own Claude can read the journal and help review it.
 - **Informational, not advice.** Signals and wash-sale flags are tools for the owner; tax treatment is for a tax professional.

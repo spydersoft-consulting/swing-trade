@@ -5,6 +5,7 @@ namespace Spydersoft.SwingTrade.Data.Entities;
 public class Trade
 {
     public int Id { get; set; }
+    public int StrategyId { get; set; }
     public string Ticker { get; set; } = string.Empty;
     public TradeStatus Status { get; set; }
     public TradeSetup Setup { get; set; }

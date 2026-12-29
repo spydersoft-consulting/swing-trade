@@ -7,6 +7,10 @@ import {
   putApiV1HoldingsAccountsById,
   getApiV1AuthInfo,
   getApiV1Dashboard,
+  getApiV1DashboardComparison,
+  getApiV1Strategies,
+  postApiV1Strategies,
+  putApiV1StrategiesByKey,
   getApiV1Instruments,
   getApiV1InstrumentsByTickerBars,
   getApiV1McpCalls,
@@ -35,6 +39,7 @@ import type {
   CloseTradeRequest,
   CreateInstrumentRequest,
   CreateNoteRequest,
+  CreateStrategyRequest,
   CreateTradeRequest,
   DashboardDto,
   FillTradeRequest,
@@ -51,10 +56,13 @@ import type {
   SettingsDto,
   SizerRequest,
   SizerResultDto,
+  StrategyComparisonDto,
+  StrategyDto,
   TradeDto,
   UpdateHoldingAccountRequest,
   UpdateInstrumentRequest,
   UpdateSettingsRequest,
+  UpdateStrategyRequest,
   UpdateTradeRequest,
   WatchlistRowDto,
 } from "./generated/types.gen";
@@ -91,7 +99,15 @@ export const swingTradeApi = {
 
   size: async (body: SizerRequest): Promise<SizerResultDto> => (await postApiV1Sizer({ ...t, body })).data,
 
-  dashboard: async (): Promise<DashboardDto> => (await getApiV1Dashboard({ ...t })).data,
+  dashboard: async (strategy?: string): Promise<DashboardDto> =>
+    (await getApiV1Dashboard({ ...t, query: strategy ? { strategy } : undefined })).data,
+  strategyComparison: async (): Promise<StrategyComparisonDto[]> => (await getApiV1DashboardComparison({ ...t })).data,
+
+  strategies: async (): Promise<StrategyDto[]> => (await getApiV1Strategies({ ...t })).data,
+  createStrategy: async (body: CreateStrategyRequest): Promise<StrategyDto> =>
+    (await postApiV1Strategies({ ...t, body })).data,
+  updateStrategy: async (key: string, body: UpdateStrategyRequest): Promise<StrategyDto> =>
+    (await putApiV1StrategiesByKey({ ...t, path: { key }, body })).data,
 
   notes: async (kind?: NoteKind): Promise<NoteDto[]> =>
     (await getApiV1Notes({ ...t, query: kind ? { Kind: kind } : undefined })).data,

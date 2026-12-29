@@ -68,12 +68,28 @@ export type CreateInstrumentRequest = {
 export type CreateNoteRequest = {
   date?: string;
   ticker?: null | string;
+  strategy?: null | string;
   kind?: NoteKind;
   text?: string;
 };
 
+export type CreateStrategyRequest = {
+  key?: string;
+  name?: string;
+  description?: null | string;
+  active?: boolean;
+  isDefault?: boolean;
+  maxOpenPositions?: null | number;
+  enforceCash?: boolean;
+  startingCapital?: number;
+  stopLookback?: number;
+  targetLookback?: null | number;
+  targetRMultiple?: null | number;
+};
+
 export type CreateTradeRequest = {
   ticker?: string;
+  strategy?: null | string;
   status?: TradeStatus;
   setup?: TradeSetup;
   openDate?: null | string;
@@ -216,6 +232,7 @@ export type NoteDto = {
   ticker: null | string;
   kind: NoteKind;
   text: string;
+  strategy: null | string;
 };
 
 export type NoteKind = "Pass" | "Review" | "General";
@@ -260,7 +277,7 @@ export type RiskBasis = "StartingCapital" | "AccountValue";
 export type SettingsDto = {
   startingCapital: number;
   maxRiskPct: number;
-  maxOpenPositions: number;
+  maxOpenPositions: null | number;
   minRewardRisk: number;
   taxSetAsideRate: number;
   washSaleWindowDays: number;
@@ -282,8 +299,9 @@ export type Signal = "InsufficientData" | "PullbackCandidate" | "ExtendedWait" |
 export type SizerRequest = {
   ticker?: null | string;
   entry?: number;
-  stop?: number;
-  target?: number;
+  stop?: null | number;
+  target?: null | number;
+  strategy?: null | string;
 };
 
 export type SizerResultDto = {
@@ -308,6 +326,34 @@ export type SizerResultDto = {
   warning: null | string;
   availableCash: number;
   openCount: number;
+  strategy: string;
+};
+
+export type StrategyComparisonDto = {
+  key: string;
+  name: string;
+  active: boolean;
+  closedTrades: number;
+  openTrades: number;
+  winRate: null | number;
+  avgR: null | number;
+  profitFactor: null | number;
+  netPnl: number;
+  planAdherence: null | number;
+};
+
+export type StrategyDto = {
+  key: string;
+  name: string;
+  description: null | string;
+  active: boolean;
+  isDefault: boolean;
+  maxOpenPositions: null | number;
+  enforceCash: boolean;
+  startingCapital: number;
+  stopLookback: number;
+  targetLookback: null | number;
+  targetRMultiple: null | number;
 };
 
 export type TradeDto = {
@@ -338,6 +384,7 @@ export type TradeDto = {
   riskOverLimit: boolean;
   rewardRiskBelowMin: boolean;
   washSaleFlag: boolean;
+  strategy: string;
 };
 
 export type TradeSetup = "Pullback" | "Breakout" | "MeanReversion" | "Other";
@@ -360,9 +407,7 @@ export type UpdateInstrumentRequest = {
 };
 
 export type UpdateSettingsRequest = {
-  startingCapital?: number;
   maxRiskPct?: number;
-  maxOpenPositions?: number;
   minRewardRisk?: number;
   taxSetAsideRate?: number;
   washSaleWindowDays?: number;
@@ -373,8 +418,22 @@ export type UpdateSettingsRequest = {
   riskBasis?: RiskBasis;
 };
 
+export type UpdateStrategyRequest = {
+  name?: string;
+  description?: null | string;
+  active?: boolean;
+  isDefault?: boolean;
+  maxOpenPositions?: null | number;
+  enforceCash?: boolean;
+  startingCapital?: number;
+  stopLookback?: number;
+  targetLookback?: null | number;
+  targetRMultiple?: null | number;
+};
+
 export type UpdateTradeRequest = {
   ticker?: string;
+  strategy?: null | string;
   setup?: TradeSetup;
   openDate?: null | string;
   shares?: number;
@@ -424,7 +483,9 @@ export type GetApiV1AuthInfoResponse = GetApiV1AuthInfoResponses[keyof GetApiV1A
 export type GetApiV1DashboardData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    strategy?: string;
+  };
   url: "/api/v1/dashboard";
 };
 
@@ -436,6 +497,23 @@ export type GetApiV1DashboardResponses = {
 };
 
 export type GetApiV1DashboardResponse = GetApiV1DashboardResponses[keyof GetApiV1DashboardResponses];
+
+export type GetApiV1DashboardComparisonData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/dashboard/comparison";
+};
+
+export type GetApiV1DashboardComparisonResponses = {
+  /**
+   * OK
+   */
+  200: Array<StrategyComparisonDto>;
+};
+
+export type GetApiV1DashboardComparisonResponse =
+  GetApiV1DashboardComparisonResponses[keyof GetApiV1DashboardComparisonResponses];
 
 export type GetApiV1ExportTradesCsvData = {
   body?: never;
@@ -655,6 +733,7 @@ export type GetApiV1NotesData = {
     To?: string;
     Kind?: NoteKind;
     Ticker?: string;
+    Strategy?: string;
   };
   url: "/api/v1/notes";
 };
@@ -785,12 +864,63 @@ export type PostApiV1SizerResponses = {
 
 export type PostApiV1SizerResponse = PostApiV1SizerResponses[keyof PostApiV1SizerResponses];
 
+export type GetApiV1StrategiesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/strategies";
+};
+
+export type GetApiV1StrategiesResponses = {
+  /**
+   * OK
+   */
+  200: Array<StrategyDto>;
+};
+
+export type GetApiV1StrategiesResponse = GetApiV1StrategiesResponses[keyof GetApiV1StrategiesResponses];
+
+export type PostApiV1StrategiesData = {
+  body: CreateStrategyRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/strategies";
+};
+
+export type PostApiV1StrategiesResponses = {
+  /**
+   * OK
+   */
+  200: StrategyDto;
+};
+
+export type PostApiV1StrategiesResponse = PostApiV1StrategiesResponses[keyof PostApiV1StrategiesResponses];
+
+export type PutApiV1StrategiesByKeyData = {
+  body: UpdateStrategyRequest;
+  path: {
+    key: string;
+  };
+  query?: never;
+  url: "/api/v1/strategies/{key}";
+};
+
+export type PutApiV1StrategiesByKeyResponses = {
+  /**
+   * OK
+   */
+  200: StrategyDto;
+};
+
+export type PutApiV1StrategiesByKeyResponse = PutApiV1StrategiesByKeyResponses[keyof PutApiV1StrategiesByKeyResponses];
+
 export type GetApiV1TradesData = {
   body?: never;
   path?: never;
   query?: {
     Status?: TradeStatus;
     Ticker?: string;
+    Strategy?: string;
   };
   url: "/api/v1/trades";
 };

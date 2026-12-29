@@ -204,6 +204,7 @@ test.describe("wash sale", () => {
     await json(await api.trader.post(`/api/v1/trades/${loser.id}/close`, { data: { exitPrice: 48.5, exitDate: "2026-10-05" } }));
 
     const within = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-11-04", entryPrice: 50, stopPrice: 48, targetPrice: 55, shares: 10 }));
+    await json(await api.trader.post(`/api/v1/trades/${within.id}/close`, { data: { exitPrice: 51, exitDate: "2026-11-04" } }));
     const outside = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-11-05", entryPrice: 50, stopPrice: 48, targetPrice: 55, shares: 10 }));
     const otherTicker = await tracked.trade(plan({ ticker: "XLK", status: "Open", openDate: "2026-10-09" }));
 

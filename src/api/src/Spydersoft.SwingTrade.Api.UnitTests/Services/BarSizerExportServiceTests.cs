@@ -200,11 +200,11 @@ public class SizerServiceTests
     [Test]
     public async Task ThreeOpenPositions_AddAWarning_WithoutChangingTheVerdict()
     {
-        for (var i = 0; i < 3; i++)
+        foreach (var ticker in new[] { "SPY", "QQQ", "IWM" })
         {
             await _ctx.Trades.CreateAsync(new CreateTradeRequest
             {
-                Ticker = "SPY", Status = TradeStatus.Open, OpenDate = new DateOnly(2026, 10, 9), Shares = 1,
+                Ticker = ticker, Status = TradeStatus.Open, OpenDate = new DateOnly(2026, 10, 9), Shares = 1,
                 EntryPrice = 10m, StopPrice = 9m, TargetPrice = 12m
             });
         }

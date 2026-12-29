@@ -2,12 +2,12 @@ import React, { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "../ui/Button";
-import type { SettingsDto } from "../../api/generated/types.gen";
 import { PageHeader } from "../layout/PageHeader";
 import { ErrorBlock, InlineMessage, LoadingBlock } from "../common/QueryState";
 import { Pill } from "../common/Badges";
 import { SelectField, TextField } from "../common/Fields";
 import { McpPanel } from "./McpPanel";
+import { StrategiesSection } from "./StrategiesSection";
 import {
   DEFAULT_SETTINGS,
   FIELDS,
@@ -65,7 +65,7 @@ export const Settings: React.FC = () => {
   };
 
   const resetToDefaults = () => {
-    setValues(toFormValues(DEFAULT_SETTINGS as SettingsDto));
+    setValues(toFormValues(DEFAULT_SETTINGS));
     setFieldErrors({});
     setFormError(null);
     toast.info("Defaults loaded", "Review them, then choose Save settings to apply.");
@@ -150,6 +150,8 @@ export const Settings: React.FC = () => {
           )}
         </form>
       )}
+
+      <StrategiesSection />
 
       <section className="rounded-xl bg-surface border border-border p-4" aria-label="Access">
         <h2 className="text-base font-semibold mb-2">Access</h2>

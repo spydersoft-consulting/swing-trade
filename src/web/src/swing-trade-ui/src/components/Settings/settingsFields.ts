@@ -1,7 +1,7 @@
 import type { RiskBasis, SettingsDto, UpdateSettingsRequest } from "../../api/generated/types.gen";
 import { fractionToPercentText, parseDecimal, percentTextToFraction } from "../../utils/decimal";
 
-export type NumericKey = Exclude<keyof SettingsDto, "riskBasis">;
+export type NumericKey = Exclude<keyof SettingsDto, "riskBasis" | "startingCapital" | "maxOpenPositions">;
 type FieldKind = "money" | "percent" | "integer" | "ratio" | "days";
 
 export interface FieldDef {
@@ -16,22 +16,10 @@ export interface FieldDef {
 
 export const FIELDS: readonly FieldDef[] = [
   {
-    key: "startingCapital",
-    label: "Starting capital",
-    kind: "money",
-    help: "The account size that risk and position limits are measured against.",
-  },
-  {
     key: "maxRiskPct",
     label: "Max risk per trade",
     kind: "percent",
     help: "The most the stop-out loss of one trade may be, as a percent of capital.",
-  },
-  {
-    key: "maxOpenPositions",
-    label: "Max open positions",
-    kind: "integer",
-    help: "The sizer warns, and the dashboard flags it, when open trades reach this number.",
   },
   {
     key: "minRewardRisk",
@@ -79,10 +67,8 @@ export const FIELDS: readonly FieldDef[] = [
 ];
 
 /** The plan's defaults (docs/BUILD_PLAN.md, Settings). The server owns the real values; this is only the reset button. */
-export const DEFAULT_SETTINGS: SettingsDto = {
-  startingCapital: 2000,
+export const DEFAULT_SETTINGS: UpdateSettingsRequest = {
   maxRiskPct: 0.015,
-  maxOpenPositions: 3,
   minRewardRisk: 2,
   taxSetAsideRate: 0.27,
   washSaleWindowDays: 30,
@@ -103,10 +89,10 @@ export type FormValues = Record<NumericKey, string> & { riskBasis: RiskBasis };
 const def = (key: NumericKey) => FIELDS.find((f) => f.key === key)!;
 
 /** Percent fields are edited as percent ("1.5") but stored as fractions (0.015). */
-export function toFormValues(settings: SettingsDto): FormValues {
+export function toFormValues(settings: UpdateSettingsRequest | SettingsDto): FormValues {
   const values = { riskBasis: settings.riskBasis } as FormValues;
   for (const f of FIELDS) {
-    values[f.key] = f.kind === "percent" ? fractionToPercentText(settings[f.key]) : String(settings[f.key]);
+    values[f.key] = f.kind === "percent" ? fractionToPercentText(settings[f.key]!) : String(settings[f.key]);
   }
   return values;
 }

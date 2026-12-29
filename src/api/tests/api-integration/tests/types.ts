@@ -8,7 +8,7 @@ export type TrendName = "InsufficientData" | "Uptrend" | "Downtrend" | "Mixed";
 export interface SettingsDto {
   startingCapital: number;
   maxRiskPct: number;
-  maxOpenPositions: number;
+  maxOpenPositions: number | null;
   minRewardRisk: number;
   taxSetAsideRate: number;
   washSaleWindowDays: number;
@@ -29,6 +29,7 @@ export interface InstrumentDto {
 }
 
 export interface CreateTradeRequest {
+  strategy?: string;
   ticker: string;
   status?: "Planned" | "Open";
   setup?: TradeSetup;

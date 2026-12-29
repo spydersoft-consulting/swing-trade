@@ -16,6 +16,8 @@ public partial class ApiSurfaceTests
         "GET /api/v1/settings", "PUT /api/v1/settings",
         "GET /api/v1/instruments", "POST /api/v1/instruments", "PUT /api/v1/instruments/{ticker}",
         "GET /api/v1/watchlist",
+        "GET /api/v1/strategies", "POST /api/v1/strategies", "PUT /api/v1/strategies/{key}",
+        "GET /api/v1/dashboard/comparison",
         "GET /api/v1/instruments/{ticker}/bars",
         "GET /api/v1/trades", "POST /api/v1/trades",
         "GET /api/v1/trades/{id}", "PUT /api/v1/trades/{id}", "DELETE /api/v1/trades/{id}",

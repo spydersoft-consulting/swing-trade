@@ -61,15 +61,15 @@ test("a value the API rejects is shown against its field", async ({ page }) => {
   try {
     await login(page, "admin");
     await openScreen(page, "Settings");
-    await page.getByLabel(/Max open positions/).fill("0");
+    await page.getByLabel(/Max risk per trade/).fill("500");
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
     await expect(page.getByText("Settings saved")).toHaveCount(0);
 
     // Text that is not a number is caught before it is sent.
-    await page.getByLabel(/Max open positions/).fill("abc");
+    await page.getByLabel(/Max risk per trade/).fill("abc");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.locator("#setting-maxOpenPositions-error")).toContainText("number");
+    await expect(page.locator("#setting-maxRiskPct-error")).toContainText("number");
   } finally {
     await admin.put("/api/v1/settings", { data: original });
     await admin.dispose();

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   faBriefcase,
   faDollarSign,
@@ -12,6 +12,9 @@ import { PageHeader } from "../layout/PageHeader";
 import { KpiTile } from "../layout/KpiTile";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../common/QueryState";
 import { LineChart } from "../common/LineChart";
+import { StrategySelect } from "../common/StrategySelect";
+import { useStrategies } from "../common/useStrategies";
+import { StrategyComparison } from "./StrategyComparison";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchDashboard } from "../../store/slices/dashboardSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
@@ -53,8 +56,16 @@ export const Dashboard: React.FC = () => {
   const { data, status, error } = useAppSelector((s) => s.dashboard);
   const settings = useAppSelector((s) => s.settings.settings);
 
+  const { strategies, defaultKey } = useStrategies();
+  // Empty means the default strategy.
+  const [selected, setSelected] = useState("");
+  const strategy = strategies.find((s) => s.key === (selected || defaultKey));
+
   useEffect(() => {
-    void dispatch(fetchDashboard());
+    void dispatch(fetchDashboard(selected));
+  }, [dispatch, selected]);
+
+  useEffect(() => {
     void dispatch(fetchSettings());
   }, [dispatch]);
 
@@ -64,32 +75,43 @@ export const Dashboard: React.FC = () => {
         title="Dashboard"
         subtitle="Every figure is calculated by the server from your closed and open trades."
       />
+      {strategies.length > 0 && (
+        <div className="max-w-sm">
+          <StrategySelect
+            id="dashboard-strategy"
+            strategies={strategies}
+            value={selected || defaultKey}
+            onChange={setSelected}
+          />
+        </div>
+      )}
       {status === "loading" && !data && <LoadingBlock label="Loading the dashboard" />}
       {status === "failed" && (
         <ErrorBlock
           problem={error}
-          onRetry={() => void dispatch(fetchDashboard())}
+          onRetry={() => void dispatch(fetchDashboard(selected))}
           title="Could not load the dashboard"
         />
       )}
       {data && (
         <DashboardBody
           data={data}
-          maxOpen={settings?.maxOpenPositions}
+          maxOpen={strategy ? strategy.maxOpenPositions : settings?.maxOpenPositions}
           taxRate={settings?.taxSetAsideRate}
-          startingCapital={settings?.startingCapital}
+          startingCapital={strategy?.startingCapital ?? settings?.startingCapital}
         />
       )}
+      {strategies.length > 1 && <StrategyComparison />}
     </div>
   );
 };
 
-const DashboardBody: React.FC<{ data: DashboardDto; maxOpen?: number; taxRate?: number; startingCapital?: number }> = ({
-  data,
-  maxOpen,
-  taxRate,
-  startingCapital,
-}) => {
+const DashboardBody: React.FC<{
+  data: DashboardDto;
+  maxOpen?: number | null;
+  taxRate?: number;
+  startingCapital?: number;
+}> = ({ data, maxOpen, taxRate, startingCapital }) => {
   const labels = useMemo(() => data.equityCurve.map((p) => p.date), [data.equityCurve]);
   const series = useMemo(
     () => [
@@ -132,12 +154,18 @@ const DashboardBody: React.FC<{ data: DashboardDto; maxOpen?: number; taxRate?: 
           icon={faBriefcase}
           label="Open positions"
           value={
-            maxOpen !== undefined
+            maxOpen !== undefined && maxOpen !== null
               ? `${formatCount(data.openCount)} of ${formatCount(maxOpen)}`
               : formatCount(data.openCount)
           }
           tone={data.openCountOverLimit ? "bad" : "neutral"}
-          detail={data.openCountOverLimit ? "Over the position limit" : "Against the limit in Settings"}
+          detail={
+            maxOpen === null
+              ? "No position limit"
+              : data.openCountOverLimit
+                ? "Over the position limit"
+                : "Against the limit in Settings"
+          }
         />
         <KpiTile
           testId="kpi-capital"

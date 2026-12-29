@@ -113,14 +113,15 @@ public class ControllerTests
         var get = await controller.Get(CancellationToken.None);
         var put = await controller.Update(new UpdateSettingsRequest
         {
-            StartingCapital = 2500m, MaxRiskPct = 0.015m, MaxOpenPositions = 3, MinRewardRisk = 2m, TaxSetAsideRate = 0.27m,
+            MaxRiskPct = 0.02m, MinRewardRisk = 2m, TaxSetAsideRate = 0.27m,
             WashSaleWindowDays = 30, MaxPositionPct = 0.5m, PullbackBandLow = -0.01m, PullbackBandHigh = 0.02m,
             ExtendedThreshold = 0.05m
         }, CancellationToken.None);
         var bad = await controller.Update(new UpdateSettingsRequest(), CancellationToken.None);
 
         Assert.That(Value(get).StartingCapital, Is.EqualTo(2000m));
-        Assert.That(Value(put).StartingCapital, Is.EqualTo(2500m));
+        Assert.That(Value(put).MaxRiskPct, Is.EqualTo(0.02m));
+        Assert.That(Value(put).StartingCapital, Is.EqualTo(2000m));
         Assert.That(((ObjectResult)bad.Result!).StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
     }
 
@@ -159,7 +160,7 @@ public class ControllerTests
     {
         var controller = new DashboardController(_ctx.Dashboard);
 
-        DashboardDto dto = Value(await controller.Get(CancellationToken.None));
+        DashboardDto dto = Value(await controller.Get(null, CancellationToken.None));
 
         Assert.That(dto.AccountValue, Is.EqualTo(2053.55m));
     }

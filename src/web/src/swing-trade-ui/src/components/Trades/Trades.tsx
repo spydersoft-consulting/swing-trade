@@ -8,6 +8,8 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { confirmDialog } from "../ui/confirmDialogStore";
 import type { TradeDto, TradeStatus } from "../../api/generated/types.gen";
 import { PageHeader } from "../layout/PageHeader";
+import { StrategySelect } from "../common/StrategySelect";
+import { useStrategies } from "../common/useStrategies";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "../common/QueryState";
 import { Pill, type Tone } from "../common/Badges";
 import { TradeFlags } from "./tradeFlags";
@@ -57,24 +59,29 @@ export const Trades: React.FC = () => {
   const [fillTarget, setFillTarget] = useState<TradeDto | null>(null);
   const [closeTarget, setCloseTarget] = useState<TradeDto | null>(null);
 
+  const { strategies } = useStrategies();
+  const [strategy, setStrategy] = useState("");
+
   useEffect(() => {
     void dispatch(fetchTrades());
   }, [dispatch]);
 
+  const mine = useMemo(() => (strategy ? items.filter((t) => t.strategy === strategy) : items), [items, strategy]);
+
   const counts = useMemo(() => {
-    const result: Record<Tab, number> = { planned: 0, open: 0, closed: 0, all: items.length };
-    for (const t of items) {
+    const result: Record<Tab, number> = { planned: 0, open: 0, closed: 0, all: mine.length };
+    for (const t of mine) {
       if (t.status === "Planned") result.planned++;
       else if (t.status === "Open") result.open++;
       else if (t.status === "Closed") result.closed++;
     }
     return result;
-  }, [items]);
+  }, [mine]);
 
   const visible = useMemo(() => {
     const wanted = TABS.find((t) => t.key === tab)?.status;
-    return wanted ? items.filter((t) => t.status === wanted) : items;
-  }, [items, tab]);
+    return wanted ? mine.filter((t) => t.status === wanted) : mine;
+  }, [mine, tab]);
 
   const openForm = (trade: TradeDto | null) => {
     setFormTrade(trade);
@@ -181,6 +188,18 @@ export const Trades: React.FC = () => {
         }
       />
 
+      {strategies.length > 0 && (
+        <div className="max-w-sm">
+          <StrategySelect
+            id="trades-strategy"
+            strategies={strategies}
+            value={strategy}
+            onChange={setStrategy}
+            emptyLabel="All strategies"
+          />
+        </div>
+      )}
+
       <div role="tablist" aria-label="Trade status" className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map((t) => (
           <button
@@ -223,6 +242,13 @@ export const Trades: React.FC = () => {
                 body={(t: TradeDto) => (
                   <span>
                     <span className="font-semibold">{t.ticker}</span>{" "}
+                    <Pill
+                      tone="neutral"
+                      title={strategies.find((s) => s.key === t.strategy)?.name}
+                      testId="strategy-badge"
+                    >
+                      {t.strategy}
+                    </Pill>{" "}
                     <span className="text-meta text-content-muted">
                       {t.shares} sh &middot; {t.setup}
                     </span>

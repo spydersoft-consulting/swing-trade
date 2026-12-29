@@ -3,6 +3,7 @@ import { dashboardSliceReducer } from "./slices/dashboardSlice";
 import { holdingsSliceReducer } from "./slices/holdingsSlice";
 import { notesSliceReducer } from "./slices/notesSlice";
 import { settingsSliceReducer } from "./slices/settingsSlice";
+import { strategiesSliceReducer } from "./slices/strategiesSlice";
 import { tradesSliceReducer } from "./slices/tradesSlice";
 import { watchlistSliceReducer } from "./slices/watchlistSlice";
 
@@ -13,6 +14,7 @@ export const rootReducer = combineReducers({
   notes: notesSliceReducer,
   settings: settingsSliceReducer,
   holdings: holdingsSliceReducer,
+  strategies: strategiesSliceReducer,
 });
 
 // Defined from rootReducer (not store.getState) to avoid a circular type reference.
