@@ -23,7 +23,7 @@ export const AccountDialog: React.FC<{ account: HoldingAccountDto; onClose: () =
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
     setFieldErrors({});

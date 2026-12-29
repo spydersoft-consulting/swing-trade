@@ -33,7 +33,6 @@ export const Holdings: React.FC = () => {
     );
   }
 
-  const totals = data?.totals;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -56,19 +55,19 @@ export const Holdings: React.FC = () => {
       {data && data.accounts.length === 0 && (
         <EmptyBlock>No holdings yet. Upload a Fidelity or E*TRADE download to see them here.</EmptyBlock>
       )}
-      {totals && data.accounts.length > 0 && (
+      {!!data?.accounts.length && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <KpiTile icon={faWallet} label="Value" value={formatMoney(totals.value)} testId="holdings-value" />
-            <KpiTile icon={faCoins} label="Cost basis" value={formatMoney(totals.costBasis)} />
+            <KpiTile icon={faWallet} label="Value" value={formatMoney(data.totals.value)} testId="holdings-value" />
+            <KpiTile icon={faCoins} label="Cost basis" value={formatMoney(data.totals.costBasis)} />
             <KpiTile
               icon={faScaleBalanced}
               label="Unrealized gain"
-              value={formatMoney(totals.gain)}
-              tone={gainTone(totals.gain)}
+              value={formatMoney(data.totals.gain)}
+              tone={gainTone(data.totals.gain)}
               detail={
-                totals.positionsWithoutCostBasis > 0
-                  ? `${totals.positionsWithoutCostBasis} without a cost basis, not counted`
+                data.totals.positionsWithoutCostBasis > 0
+                  ? `${data.totals.positionsWithoutCostBasis} without a cost basis, not counted`
                   : undefined
               }
             />
