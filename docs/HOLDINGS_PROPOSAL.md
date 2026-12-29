@@ -62,6 +62,17 @@ Checked against a real "By Status, expanded" download. It is XLSX, not CSV.
 - It has no account number and no as-of date.
 - The lot values must add to the total row, or the upload is rejected.
 
+## Fidelity positions file
+
+Checked against a real "Portfolio Positions" CSV.
+
+- UTF-8 with a BOM. One header row, one row per account and symbol, a blank line, then a disclaimer footer.
+- Used columns: `Account number`, `Account name`, `Symbol`, `Description`, `Quantity`, `Last price`, `Current value`, `Cost basis total`, `Average cost basis`.
+- It has no lots, so Fidelity holdings are positions only.
+- A money market row has a symbol ending in `**` and only a current value. It is stored as cash.
+- The as-of date is in the footer line `Date downloaded`.
+- The `Type` column is not the kind of security and is ignored.
+
 ## Valuation
 
 - A position is valued at the latest stored close times quantity.
@@ -105,7 +116,8 @@ A **Holdings** page: total value and gain, one section per account, positions th
 
 ## Needed from you
 
-- A Fidelity download that shows lot detail. I have not confirmed its layout, or that Fidelity offers lots as a file.
+- Whether positions without lots are enough for Fidelity.
+- Whether you have other Fidelity account types to include. The sample had one account.
 - Whether you hold anything at E\*TRADE outside the stock plan. The file above covers only the plan, so that would need a second download.
 - Whether any account is a 401k or holds funds without a ticker.
 - Whether the Reader role should see holdings.
