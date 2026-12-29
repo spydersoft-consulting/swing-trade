@@ -35,6 +35,25 @@ export interface SwingTradeData {
   trades: Trade[];
   series: Record<string, Bar[]>;
   problems: string[];
+  holdings: Holdings | null;
+}
+
+export interface Holding {
+  ticker: string;
+  cash: boolean;
+  weight: number;
+  changePercent: number | null;
+  asOf: string;
+  atClose: boolean;
+  value: number | null;
+  gain: number | null;
+}
+
+export interface Holdings {
+  rows: Holding[];
+  value: number | null;
+  gain: number | null;
+  problem: string | null;
 }
 
 export interface Options {

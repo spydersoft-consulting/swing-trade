@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// The settings of HomeLens's plugins/vite.remote.mjs, with two widgets. The name is the plugin's id.
+// The settings of HomeLens's plugins/vite.remote.mjs, with its widgets. The name is the plugin's id.
 export default defineConfig(({ command, mode }) => ({
   // Relative in builds: the host decides where a plugin's files are served from.
   base: command === "build" ? "./" : "/",
@@ -14,7 +14,7 @@ export default defineConfig(({ command, mode }) => ({
         name: "swing-trade",
         filename: "remoteEntry.js",
         manifest: true,
-        exposes: { "./trades": "./src/Trades.tsx", "./chart": "./src/TradeChart.tsx" },
+        exposes: { "./trades": "./src/Trades.tsx", "./chart": "./src/TradeChart.tsx", "./holdings": "./src/Holdings.tsx" },
         shared,
         dts: false,
       }),

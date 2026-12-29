@@ -20,6 +20,16 @@ public class SwingTradePluginTests
     private const string AaaBars =
         """{"ticker":"AAA","days":2,"bars":[{"date":"2026-01-08","close":100,"ma20":99,"ma50":null},{"date":"2026-01-09","close":110,"ma20":100,"ma50":null}]}""";
 
+    private const string HoldingsReply =
+        """
+        {"accounts":[
+          {"positions":[
+            {"ticker":"AAA","kind":"Security","value":300,"gain":100,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10},
+            {"ticker":"MMF","kind":"Cash","value":200,"gain":null,"priceDate":"2026-01-05","atClose":false,"dayChangePercent":null}]},
+          {"positions":[
+            {"ticker":"AAA","kind":"Security","value":500,"gain":-20,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10}]}]}
+        """;
+
     private sealed class FakeApi : HttpMessageHandler
     {
         public Dictionary<string, (HttpStatusCode Status, string Body)> Replies { get; } = new()
@@ -27,6 +37,7 @@ public class SwingTradePluginTests
             ["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, OpenTrade),
             ["/api/v1/trades?status=Planned"] = (HttpStatusCode.OK, PlannedTrade),
             ["/api/v1/watchlist"] = (HttpStatusCode.OK, Watchlist),
+            ["/api/v1/holdings"] = (HttpStatusCode.OK, HoldingsReply),
             ["/api/v1/instruments/AAA/bars"] = (HttpStatusCode.OK, AaaBars),
             ["/api/v1/instruments/BBB/bars"] = (HttpStatusCode.NotFound, ""),
         };
@@ -83,6 +94,48 @@ public class SwingTradePluginTests
     }
 
     [Test]
+    public async Task Fetch_AddsUpEachHoldingAcrossAccounts_WithoutAmounts()
+    {
+        var holdings = (await FetchAsync(Context(new FakeApi()))).Holdings!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(holdings.Rows.Select(r => (r.Ticker, r.Weight)), Is.EqualTo(new[] { ("AAA", 80m), ("MMF", 20m) }));
+            Assert.That(holdings.Rows[0].ChangePercent, Is.EqualTo(10));
+            Assert.That(holdings.Rows[1].Cash, Is.True);
+            Assert.That((holdings.Value, holdings.Gain, holdings.Rows[0].Value, holdings.Rows[0].Gain), Is.EqualTo(((decimal?)null, (decimal?)null, (decimal?)null, (decimal?)null)));
+        });
+    }
+
+    [Test]
+    public async Task Fetch_ShowsHoldingAmounts_WhenTheSettingsDo()
+    {
+        var holdings = (await FetchAsync(Context(new FakeApi(), amounts: true))).Holdings!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((holdings.Value, holdings.Gain), Is.EqualTo(((decimal?)1000, (decimal?)80)));
+            Assert.That((holdings.Rows[0].Value, holdings.Rows[0].Gain), Is.EqualTo(((decimal?)800, (decimal?)80)));
+        });
+    }
+
+    [TestCase(HttpStatusCode.Forbidden, "This account cannot read holdings")]
+    [TestCase(HttpStatusCode.NotFound, "No holdings from Swing Trade")]
+    public async Task Fetch_KeepsTheTrades_WhenHoldingsAreRefused(HttpStatusCode status, string problem)
+    {
+        var api = new FakeApi();
+        api.Replies["/api/v1/holdings"] = (status, "");
+
+        var data = await FetchAsync(Context(api));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(data.Trades, Has.Count.EqualTo(2));
+            Assert.That((data.Holdings!.Problem, data.Holdings.Rows.Count), Is.EqualTo((problem, 0)));
+        });
+    }
+
+    [Test]
     public async Task Fetch_KeepsATradeWhosePricesFail_AndSaysSo()
     {
         var data = await FetchAsync(Context(new FakeApi()));
@@ -113,7 +166,7 @@ public class SwingTradePluginTests
     }
 
     [Test]
-    public async Task NoTrades_AsksForNothingElse()
+    public async Task NoTrades_AsksForNoWatchlistOrPrices()
     {
         var api = new FakeApi();
         api.Replies["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, "[]");
@@ -122,7 +175,7 @@ public class SwingTradePluginTests
         var data = await FetchAsync(Context(api));
 
         Assert.That(data.Trades, Is.Empty);
-        Assert.That(api.Authorizations, Has.Count.EqualTo(2));
+        Assert.That(api.Authorizations, Has.Count.EqualTo(3));
     }
 
     [TestCase(null, "token", "choose a Swing Trade connection")]

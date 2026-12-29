@@ -6,6 +6,7 @@
   "assembly": "server/Spydersoft.SwingTrade.HomeLens.dll",
   "widgets": [
     { "id": "trades", "name": "Trades", "expose": "trades" },
-    { "id": "trade-chart", "name": "Trade chart", "expose": "chart" }
+    { "id": "trade-chart", "name": "Trade chart", "expose": "chart" },
+    { "id": "holdings", "name": "Holdings", "expose": "holdings" }
   ]
 }

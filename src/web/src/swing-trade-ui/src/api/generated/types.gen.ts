@@ -238,6 +238,7 @@ export type PositionDto = {
   gain: null | number;
   priceDate: string;
   atClose: boolean;
+  dayChangePercent: null | number;
   lots: Array<LotDto>;
 };
 

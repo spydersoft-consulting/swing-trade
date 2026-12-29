@@ -16,7 +16,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 
     private sealed record Plan(List<Planned> Accounts, List<string> Warnings);
 
-    private sealed record Close(DateOnly Date, decimal Price);
+    private sealed record Close(DateOnly Date, decimal Price, decimal? Previous);
 
     public async Task<HoldingsDto> GetAsync(CancellationToken ct = default)
     {
@@ -281,12 +281,14 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         {
             if (closes.ContainsKey(ticker)) continue;
 
-            var close = await db.PriceBars.AsNoTracking()
+            var latest = await db.PriceBars.AsNoTracking()
                 .Where(b => b.Ticker == ticker)
                 .OrderByDescending(b => b.Date)
-                .Select(b => new Close(b.Date, b.Close))
-                .FirstOrDefaultAsync(ct);
-            if (close is not null) closes[ticker] = close;
+                .Take(2)
+                .Select(b => new { b.Date, b.Close })
+                .ToListAsync(ct);
+            if (latest.Count > 0)
+                closes[ticker] = new Close(latest[0].Date, latest[0].Close, latest.Count > 1 ? latest[1].Close : null);
         }
     }
 
@@ -311,9 +313,12 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             }).ToList();
 
             return new PositionDto(p.Ticker, p.Description, p.Kind, p.Quantity, close?.Price ?? p.FilePrice, total,
-                p.CostBasis, total - p.CostBasis, close?.Date ?? import.AsOf, close is not null, lots);
+                p.CostBasis, total - p.CostBasis, close?.Date ?? import.AsOf, close is not null, DayChange(close), lots);
         }).OrderByDescending(p => p.Value).ThenBy(p => p.Ticker).ToList();
     }
+
+    private static decimal? DayChange(Close? close) =>
+        close?.Previous is > 0 ? Math.Round((close.Price / close.Previous.Value - 1) * 100, 2) : null;
 
     private static HoldingsTotals Totals(List<PositionDto> positions)
     {

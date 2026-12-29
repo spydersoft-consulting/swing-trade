@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import Holdings from "./Holdings";
 import TradeChart from "./TradeChart";
 import Trades from "./Trades";
 import { data, openTrade } from "./testData";
@@ -69,5 +70,37 @@ describe("TradeChart", () => {
 
     view.rerender(<TradeChart data={{ ...data, series: {} }} settings={{}} />);
     expect(screen.getByText("No history")).toBeTruthy();
+  });
+});
+
+describe("Holdings", () => {
+  it("lists weights and the day's change without amounts", () => {
+    render(<Holdings data={data} />);
+
+    expect(screen.getByText("AAA")).toBeTruthy();
+    expect(screen.getByText("62.5%")).toBeTruthy();
+    expect(screen.getByText("+1.0%")).toBeTruthy();
+    expect(screen.getByText("Cash")).toBeTruthy();
+    expect(screen.getByText(/^file /)).toBeTruthy();
+    expect(screen.queryByText(/\$/)).toBeNull();
+  });
+
+  it("shows amounts when the data holds them", () => {
+    const [first] = data.holdings!.rows;
+    const holdings = { ...data.holdings!, value: 1600, gain: -50, rows: [{ ...first, value: 1000, gain: 200 }] };
+    render(<Holdings data={{ ...data, holdings }} />);
+
+    expect(screen.getByText("$1,600.00")).toBeTruthy();
+    expect(screen.getByText("-$50.00")).toBeTruthy();
+    expect(screen.getByText("+$200.00")).toBeTruthy();
+  });
+
+  it("says why there are no rows, and draws nothing before the first fetch", () => {
+    const problem = "This account cannot read holdings";
+    const view = render(<Holdings data={{ ...data, holdings: { rows: [], value: null, gain: null, problem } }} />);
+    expect(screen.getByText(problem)).toBeTruthy();
+
+    view.rerender(<Holdings data={undefined} />);
+    expect(view.container.textContent).toBe("");
   });
 });

@@ -13,7 +13,7 @@ public sealed class SwingTradeSettings
     [Display(Name = "Swing Trade connection", Description = "An OpenID Connect sign-in connection to the Swing Trade API.")]
     public string? Connection { get; set; }
 
-    [Display(Name = "Show amounts", Description = "Shares, position size, risk and profit. Every screen can read them.")]
+    [Display(Name = "Show amounts", Description = "Shares, position size, risk, profit and holding values. Every screen can read them.")]
     public bool ShowAmounts { get; set; }
 }
 
@@ -30,7 +30,26 @@ public sealed class SwingTradeWidgetOptions
 public sealed record SwingTradeData(
     IReadOnlyList<TradeView> Trades,
     IReadOnlyDictionary<string, IReadOnlyList<Bar>> Series,
-    IReadOnlyList<string> Problems);
+    IReadOnlyList<string> Problems,
+    HoldingsView? Holdings);
+
+/// <param name="Value">Null, like the gains, unless the settings show amounts.</param>
+/// <param name="Problem">Why there are no rows, when Swing Trade would not give them.</param>
+public sealed record HoldingsView(IReadOnlyList<HoldingView> Rows, decimal? Value, decimal? Gain, string? Problem);
+
+/// <summary>One symbol across all accounts.</summary>
+/// <param name="Weight">Percent of the value of all holdings.</param>
+/// <param name="AsOf">The date of the close, or of the broker's file when there is none.</param>
+public sealed record HoldingView(
+    string Ticker, bool Cash, decimal Weight, decimal? ChangePercent, DateOnly AsOf, bool AtClose,
+    decimal? Value, decimal? Gain);
+
+public sealed record Holdings(IReadOnlyList<HoldingAccount> Accounts);
+
+public sealed record HoldingAccount(IReadOnlyList<Position> Positions);
+
+public sealed record Position(
+    string Ticker, string Kind, decimal Value, decimal? Gain, DateOnly PriceDate, bool AtClose, decimal? DayChangePercent);
 
 /// <param name="Change">The last close against the one before it.</param>
 /// <param name="ToStopPercent">From the last close to the stop.</param>
@@ -55,7 +74,7 @@ public sealed record BarsReply(IReadOnlyList<Bar> Bars);
 
 public sealed record Bar(DateOnly Date, decimal Close, decimal? Ma20, decimal? Ma50);
 
-/// <summary>Planned and open trades from the Swing Trade API, with their daily closes.</summary>
+/// <summary>Planned and open trades from the Swing Trade API, with their daily closes, and the holdings.</summary>
 public sealed class SwingTradePlugin : IHomeLensPlugin
 {
     /// <summary>The host's OpenID Connect sign-in connection type.</summary>
@@ -108,7 +127,8 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
         return new SwingTradeData(
             [.. trades.Select(t => View(t, series.GetValueOrDefault(t.Ticker), rows.GetValueOrDefault(t.Ticker), settings.ShowAmounts))],
             series,
-            problems);
+            problems,
+            await HoldingsAsync(api, settings.ShowAmounts, cancellationToken));
     }
 
     public static TradeView View(Trade trade, IReadOnlyList<Bar>? bars, WatchlistRow? row, bool amounts)
@@ -133,6 +153,47 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
             amounts ? trade.Position : null,
             amounts ? trade.RiskDollars : null,
             amounts && open ? (last - trade.EntryPrice) * trade.Shares : null);
+    }
+
+    public static HoldingsView View(Holdings holdings, bool amounts)
+    {
+        var positions = holdings.Accounts.SelectMany(a => a.Positions).ToList();
+        var total = positions.Sum(p => p.Value);
+        var rows = positions
+            .GroupBy(p => (p.Ticker, Cash: p.Kind == "Cash"))
+            .Select(g =>
+            {
+                var latest = g.MaxBy(p => p.PriceDate)!;
+                var value = g.Sum(p => p.Value);
+                return (Value: value, Row: new HoldingView(
+                    g.Key.Ticker, g.Key.Cash, total == 0 ? 0 : value / total * 100,
+                    latest.DayChangePercent, latest.PriceDate, latest.AtClose,
+                    amounts ? value : null,
+                    amounts && g.Any(p => p.Gain is not null) ? g.Sum(p => p.Gain) : null));
+            })
+            .OrderByDescending(r => r.Value)
+            .Select(r => r.Row)
+            .ToList();
+
+        return new HoldingsView(
+            rows,
+            amounts ? total : null,
+            amounts && !rows.TrueForAll(r => r.Gain is null) ? rows.Sum(r => r.Gain) : null,
+            null);
+    }
+
+    /// <summary>A failure here leaves the trades: holdings need a role the trades do not.</summary>
+    private static async Task<HoldingsView> HoldingsAsync(Api api, bool amounts, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return View(await api.GetAsync<Holdings>("api/v1/holdings", cancellationToken), amounts);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or PluginConfigurationException)
+        {
+            var problem = ex is PluginConfigurationException ? "This account cannot read holdings" : "No holdings from Swing Trade";
+            return new HoldingsView([], null, null, problem);
+        }
     }
 
     private static decimal? Percent(decimal? part, decimal? whole) => whole is null or 0 ? null : part / whole * 100;

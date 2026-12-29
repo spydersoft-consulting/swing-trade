@@ -44,6 +44,7 @@ const holdings: HoldingsDto = {
           gain: 150,
           priceDate: "2026-10-12",
           atClose: true,
+          dayChangePercent: null,
           lots: [
             {
               acquired: "2025-01-15",
@@ -68,6 +69,7 @@ const holdings: HoldingsDto = {
           gain: null,
           priceDate: "2020-01-02",
           atClose: false,
+          dayChangePercent: null,
           lots: [],
         },
       ],

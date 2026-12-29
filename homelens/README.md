@@ -1,13 +1,14 @@
 # Swing Trade for HomeLens
 
-A [HomeLens](https://github.com/spydersoft-consulting/homelens) plugin showing the planned and open trades in Swing Trade.
+A [HomeLens](https://github.com/spydersoft-consulting/homelens) plugin showing the planned and open trades, and the holdings, in Swing Trade.
 
 | Widget | Shows | Options |
 | --- | --- | --- |
 | `trades` | Each trade's last close, entry, stop and target. Tapping one opens its chart | **Show**: all, open or planned |
 | `trade-chart` | One trade's closes with MA20, MA50 and its levels | **Ticker**: empty shows the first open trade |
+| `holdings` | Each symbol held, its weight and the day's change. Needs the Trader or Admin role | |
 
-Prices are Swing Trade's **end-of-day closes**, not live quotes. Shares, position size, risk and profit leave the server only with **Show amounts** on, and every screen can then read them.
+Prices are Swing Trade's **end-of-day closes**, not live quotes. Shares, position size, risk, profit and holding values leave the server only with **Show amounts** on, and every screen can then read them. Held symbols and their weights are sent whether or not the `holdings` widget is placed.
 
 ## Install
 

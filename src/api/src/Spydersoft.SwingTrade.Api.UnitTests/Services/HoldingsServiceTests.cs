@@ -273,6 +273,7 @@ public class HoldingsServiceTests
         {
             Assert.That((alpha.AtClose, alpha.Value, alpha.Price), Is.EqualTo((atClose, (decimal)value, (decimal?)price)));
             Assert.That(alpha.PriceDate, Is.EqualTo(new DateOnly(2026, 10, 9)));
+            Assert.That(alpha.DayChangePercent, Is.EqualTo(atClose ? 2900m : (decimal?)null));
             Assert.That(alpha.Gain, Is.EqualTo(value - 150m));
             Assert.That(alpha.Lots.Sum(l => l.Value), Is.EqualTo((decimal)value));
         });
