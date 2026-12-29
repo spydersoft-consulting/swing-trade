@@ -19,18 +19,21 @@ internal static class TableReaders
         var row = new List<string>();
         var cell = new StringBuilder();
         var quoted = false;
+        var i = 0;
 
-        for (var i = 0; i < text.Length; i++)
+        while (i < text.Length)
         {
-            var c = text[i];
+            var c = text[i++];
             if (quoted)
             {
-                if (c != '"') cell.Append(c);
-                else if (i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
+                // A doubled quote is a literal one; a single quote ends the quoted part.
+                var escaped = c == '"' && i < text.Length && text[i] == '"';
+                if (c != '"' || escaped) cell.Append(c);
                 else quoted = false;
+                if (escaped) i++;
             }
             else if (c == '"' && cell.Length == 0) quoted = true;
-            else if (c == ',') { row.Add(cell.ToString()); cell.Clear(); }
+            else if (c == ',') EndCell();
             else if (c == '\n') EndRow();
             else if (c != '\r') cell.Append(c);
         }
@@ -38,10 +41,15 @@ internal static class TableReaders
         if (cell.Length > 0 || row.Count > 0) EndRow();
         return rows;
 
-        void EndRow()
+        void EndCell()
         {
             row.Add(cell.ToString());
             cell.Clear();
+        }
+
+        void EndRow()
+        {
+            EndCell();
             rows.Add([.. row]);
             row.Clear();
         }

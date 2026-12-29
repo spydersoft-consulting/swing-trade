@@ -73,6 +73,9 @@ public class IngestionServiceTests
         });
     }
 
+    private static readonly string[] PricedTickers = ["SPY", "AAA"];
+    private static readonly string[] SnapshotTickers = ["SPY"];
+
     [Test]
     public async Task HeldTickers_ArePriced_WithoutSnapshots_AndNeverNamedInTheRun()
     {
@@ -100,8 +103,8 @@ public class IngestionServiceTests
         {
             Assert.That((run!.Status, run.TickersOk, run.TickersFailed), Is.EqualTo((RefreshStatus.Succeeded, 2, 0)));
             Assert.That(run.Message, Does.Contain("1 held ticker(s) not priced").And.Not.Contain("FUND").And.Not.Contain("AAA"));
-            Assert.That(await f.Db.PriceBars.Select(b => b.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(new[] { "SPY", "AAA" }));
-            Assert.That(await f.Db.IndicatorSnapshots.Select(s => s.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(new[] { "SPY" }));
+            Assert.That(await f.Db.PriceBars.Select(b => b.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(PricedTickers));
+            Assert.That(await f.Db.IndicatorSnapshots.Select(s => s.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(SnapshotTickers));
         });
 
         static Position Held(string ticker, PositionKind kind = PositionKind.Security) => new() { Ticker = ticker, Kind = kind };

@@ -51,28 +51,20 @@ public partial class IngestionService(
                 var outcome = await IngestTickerAsync(ticker, now, !held, ct);
                 ok++;
                 if (outcome.Provider is not null)
-                {
                     providers.Add(outcome.Provider);
-                    if (!held && !string.Equals(outcome.Provider, primary, StringComparison.OrdinalIgnoreCase))
-                        notes.Add($"{ticker} via {outcome.Provider}");
-                }
-
-                if (!held && outcome.Rebackfilled)
-                    notes.Add($"{ticker} re-backfilled after a restated close (split)");
+                if (!held)
+                    AddNotes(notes, ticker, outcome, primary);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && held)
+            {
+                // Some holdings (mutual funds, plan funds) have no price at the providers; they keep the file's value.
+                logger.LogWarning(ex, "No price for held ticker {Ticker}", ticker);
+                unpriced++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                if (held)
-                {
-                    // Some holdings (mutual funds, plan funds) have no price at the providers; they keep the file's value.
-                    logger.LogWarning(ex, "No price for held ticker {Ticker}", ticker);
-                    unpriced++;
-                }
-                else
-                {
-                    logger.LogError(ex, "Refresh failed for {Ticker}", ticker);
-                    failures.Add($"{ticker}: {ex.Message}");
-                }
+                logger.LogError(ex, "Refresh failed for {Ticker}", ticker);
+                failures.Add($"{ticker}: {ex.Message}");
             }
             finally
             {
@@ -84,6 +76,14 @@ public partial class IngestionService(
             notes.Add($"{unpriced} held ticker(s) not priced");
 
         return new IngestionSummary(ok, failures.Count, providers.ToList(), notes, failures);
+    }
+
+    private static void AddNotes(List<string> notes, string ticker, TickerOutcome outcome, string primary)
+    {
+        if (outcome.Provider is not null && !string.Equals(outcome.Provider, primary, StringComparison.OrdinalIgnoreCase))
+            notes.Add($"{ticker} via {outcome.Provider}");
+        if (outcome.Rebackfilled)
+            notes.Add($"{ticker} re-backfilled after a restated close (split)");
     }
 
     /// <summary>Active instruments plus the benchmark (always refreshed, even if deactivated), benchmark first.</summary>

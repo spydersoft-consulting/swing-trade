@@ -24,13 +24,15 @@ internal sealed class ParsedUpload
 }
 
 /// <summary>A file that does not match a known layout. The message is shown to the user.</summary>
-internal sealed class HoldingsFileException(string message) : Exception(message);
+public sealed class HoldingsFileException(string message) : Exception(message);
 
 /// <summary>Recognises a broker download by its headers. Unknown layouts are rejected, not guessed at.</summary>
 internal static partial class HoldingsFileParser
 {
     private const string FidelityPositions = "fidelity-positions-csv";
     private const string ETradeStockPlan = "etrade-stock-plan-xlsx";
+    private const string SymbolColumn = "Symbol";
+    private const string CostBasisColumn = "Cost basis total";
 
     public static void Parse(string fileName, byte[] content, ParsedUpload upload)
     {
@@ -43,9 +45,9 @@ internal static partial class HoldingsFileParser
             }
 
             var rows = TableReaders.Csv(content);
-            if (rows.Count > 0 && Has(rows[0], "Account number", "Symbol", "Current value", "Cost basis total"))
+            if (rows.Count > 0 && Has(rows[0], "Account number", SymbolColumn, "Current value", CostBasisColumn))
                 ParseFidelityPositions(rows, upload);
-            else if (rows.FindIndex(r => Has(r, "Acquired", "Quantity", "Cost basis total", "Share source")) is var header and >= 2)
+            else if (rows.FindIndex(r => Has(r, "Acquired", "Quantity", CostBasisColumn, "Share source")) is var header and >= 2)
                 ParseFidelityLots(fileName, rows, header, upload);
             else
                 throw new HoldingsFileException("This is not a Fidelity positions or tax lot download, or an E*TRADE stock plan download.");
@@ -64,37 +66,12 @@ internal static partial class HoldingsFileParser
 
         foreach (var row in rows.Skip(1).TakeWhile(r => r.Any(c => c.Length > 0)))
         {
+            if (FidelityPosition(columns, row, upload) is not { } position) continue;
+
             var account = (Last4(columns.Get(row, "Account number")), columns.Get(row, "Account name"));
-            var symbol = columns.Get(row, "Symbol");
-            var cash = symbol.EndsWith("**", StringComparison.Ordinal);
-            var ticker = symbol.TrimEnd('*').Trim().ToUpperInvariant();
-            var value = Number(columns.Get(row, "Current value"));
-            var quantity = cash ? null : Number(columns.Get(row, "Quantity"));
-
-            if (ticker.Length is 0 or > 16 || value is null || (!cash && quantity is null))
-            {
-                upload.Warnings.Add($"Skipped a row without a usable symbol, quantity and value{(ticker.Length is > 0 and <= 16 ? $" ({ticker})" : "")}.");
-                continue;
-            }
-
             if (!byAccount.TryGetValue(account, out var positions))
                 byAccount[account] = positions = [];
-
-            var basis = cash ? null : Number(columns.Get(row, "Cost basis total"));
-            var position = new ParsedPosition(ticker, Trim(columns.Get(row, "Description")), cash ? PositionKind.Cash : PositionKind.Security,
-                quantity, basis, cash ? null : Number(columns.Get(row, "Last price")), value.Value, []);
-
-            // Fidelity can list one symbol twice in an account (for example cash and margin shares).
-            var existing = positions.FindIndex(p => p.Ticker == ticker);
-            if (existing < 0)
-                positions.Add(position);
-            else
-                positions[existing] = position with
-                {
-                    Quantity = positions[existing].Quantity + quantity,
-                    CostBasis = positions[existing].CostBasis + basis,
-                    Value = positions[existing].Value + value.Value
-                };
+            Add(positions, position);
         }
 
         if (byAccount.Count == 0)
@@ -102,6 +79,42 @@ internal static partial class HoldingsFileParser
 
         foreach (var ((last4, name), positions) in byAccount)
             upload.Accounts.Add(new ParsedAccount(Broker.Fidelity, last4, name, asOf, FidelityPositions, positions));
+    }
+
+    /// <summary>Null, with a warning, for a row that is not a position.</summary>
+    private static ParsedPosition? FidelityPosition(Columns columns, string[] row, ParsedUpload upload)
+    {
+        var symbol = columns.Get(row, SymbolColumn);
+        var cash = symbol.EndsWith("**", StringComparison.Ordinal);
+        var ticker = symbol.TrimEnd('*').Trim().ToUpperInvariant();
+        var usable = ticker.Length is > 0 and <= 16;
+        var value = Number(columns.Get(row, "Current value"));
+        var quantity = cash ? null : Number(columns.Get(row, "Quantity"));
+
+        if (!usable || value is null || (!cash && quantity is null))
+        {
+            upload.Warnings.Add($"Skipped a row without a usable symbol, quantity and value{(usable ? $" ({ticker})" : "")}.");
+            return null;
+        }
+
+        return new ParsedPosition(ticker, Trim(columns.Get(row, "Description")), cash ? PositionKind.Cash : PositionKind.Security,
+            quantity, cash ? null : Number(columns.Get(row, CostBasisColumn)), cash ? null : Number(columns.Get(row, "Last price")),
+            value.Value, []);
+    }
+
+    /// <summary>Fidelity can list one symbol twice in an account (for example cash and margin shares).</summary>
+    private static void Add(List<ParsedPosition> positions, ParsedPosition position)
+    {
+        var existing = positions.FindIndex(p => p.Ticker == position.Ticker);
+        if (existing < 0)
+            positions.Add(position);
+        else
+            positions[existing] = position with
+            {
+                Quantity = positions[existing].Quantity + position.Quantity,
+                CostBasis = positions[existing].CostBasis + position.CostBasis,
+                Value = positions[existing].Value + position.Value
+            };
     }
 
     private static void ParseFidelityLots(string fileName, List<string[]> rows, int header, ParsedUpload upload)
@@ -116,7 +129,7 @@ internal static partial class HoldingsFileParser
             if (Number(columns.Get(row, "Quantity")) is not { } quantity)
                 throw new HoldingsFileException("A tax lot has no quantity.");
 
-            lots.Add(new ParsedLot(Date(columns.Get(row, "Acquired")), quantity, Number(columns.Get(row, "Cost basis total")),
+            lots.Add(new ParsedLot(Date(columns.Get(row, "Acquired")), quantity, Number(columns.Get(row, CostBasisColumn)),
                 Origin(columns.Get(row, "Share source")), TryDate(columns.Get(row, "Grant date"), out var granted) ? granted : null));
         }
 
@@ -130,7 +143,7 @@ internal static partial class HoldingsFileParser
     {
         var rows = TableReaders.Sheet(content, "Sellable");
         if (rows is not { Count: > 1 }
-            || !Has(rows[0], "Symbol", "Plan Type", "Date Acquired", "Sellable Qty.", "Est. Cost Basis (per share):", "Est. Market Value"))
+            || !Has(rows[0], SymbolColumn, "Plan Type", "Date Acquired", "Sellable Qty.", "Est. Cost Basis (per share):", "Est. Market Value"))
             throw new HoldingsFileException("This workbook is not an E*TRADE \"By Status, expanded\" stock plan download.");
 
         var columns = new Columns(rows[0]);
@@ -139,23 +152,10 @@ internal static partial class HoldingsFileParser
 
         foreach (var row in rows.Skip(1))
         {
-            var record = row.Length > 0 ? row[0] : string.Empty;
-            if (record == "Overall Total")
-            {
+            if (row.Length > 0 && row[0] == "Overall Total")
                 total = Number(columns.Get(row, "Est. Market Value"));
-                continue;
-            }
-
-            var ticker = columns.Get(row, "Symbol").ToUpperInvariant();
-            var quantity = Number(columns.Get(row, "Sellable Qty."));
-            var value = Number(columns.Get(row, "Est. Market Value"));
-            if (ticker.Length is 0 or > 16 || quantity is null || value is null)
-                throw new HoldingsFileException("A row of the Sellable sheet has no symbol, quantity or value.");
-
-            var basis = Number(columns.Get(row, "Est. Cost Basis (per share):"));
-            var plan = columns.Get(row, "Plan Type");
-            lots.Add((ticker, new ParsedLot(Date(columns.Get(row, "Date Acquired")), quantity.Value,
-                basis * quantity, Origin(plan), null), value.Value));
+            else
+                lots.Add(StockPlanLot(columns, row));
         }
 
         // Each cell is rounded to the cent, so the sum may drift by a cent per lot.
@@ -172,6 +172,19 @@ internal static partial class HoldingsFileParser
         }).ToList();
 
         upload.Accounts.Add(new ParsedAccount(Broker.ETrade, null, null, null, ETradeStockPlan, positions));
+    }
+
+    private static (string Ticker, ParsedLot Lot, decimal Value) StockPlanLot(Columns columns, string[] row)
+    {
+        var ticker = columns.Get(row, SymbolColumn).ToUpperInvariant();
+        var quantity = Number(columns.Get(row, "Sellable Qty."));
+        var value = Number(columns.Get(row, "Est. Market Value"));
+        if (ticker.Length is 0 or > 16 || quantity is null || value is null)
+            throw new HoldingsFileException("A row of the Sellable sheet has no symbol, quantity or value.");
+
+        var basis = Number(columns.Get(row, "Est. Cost Basis (per share):"));
+        return (ticker, new ParsedLot(Date(columns.Get(row, "Date Acquired")), quantity.Value, basis * quantity,
+            Origin(columns.Get(row, "Plan Type")), null), value.Value);
     }
 
     private sealed class Columns(string[] header)

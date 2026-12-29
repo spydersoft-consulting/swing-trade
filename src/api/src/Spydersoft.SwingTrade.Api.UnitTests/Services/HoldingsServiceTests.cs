@@ -150,6 +150,9 @@ public class HoldingsServiceTests
         });
     }
 
+    private static readonly string[] AddedTickers = ["CCC"];
+    private static readonly string[] ChangedTickers = ["AAA"];
+
     [Test]
     public async Task Preview_SavesNothing_AndReportsWhatChanged()
     {
@@ -162,8 +165,8 @@ public class HoldingsServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(account.AccountId, Is.Not.Null);
-            Assert.That(account.Added, Is.EqualTo(new[] { "CCC" }));
-            Assert.That(account.Changed, Is.EqualTo(new[] { "AAA" }));
+            Assert.That(account.Added, Is.EqualTo(AddedTickers));
+            Assert.That(account.Changed, Is.EqualTo(ChangedTickers));
             Assert.That(account.Removed, Is.Empty);
             Assert.That(account.Totals.PositionsWithoutCostBasis, Is.EqualTo(1));
             Assert.That(_ctx.Db.HoldingsImports.Count(), Is.EqualTo(1));

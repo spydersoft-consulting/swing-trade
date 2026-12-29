@@ -115,30 +115,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             errors.Add(nameof(request.Files), $"Upload between 1 and {MaxFiles} files.");
         if (errors.Any) return errors.ToResult<Plan>();
 
-        var upload = new ParsedUpload();
-        foreach (var file in request.Files!)
-        {
-            var name = Path.GetFileName(file.Name ?? string.Empty);
-            if (file.Content is not { Length: > 0 and <= MaxFileBytes })
-            {
-                errors.Add(nameof(request.Files), $"{name}: the file is empty or larger than 1 MB.");
-                continue;
-            }
-
-            try
-            {
-                HoldingsFileParser.Parse(name, file.Content, upload);
-            }
-            catch (HoldingsFileException e)
-            {
-                errors.Add(nameof(request.Files), $"{name}: {e.Message}");
-            }
-        }
-
-        if (!errors.Any && upload.Accounts.Count == 0)
-            errors.Add(nameof(request.Files), "Upload tax lot files together with the positions file.");
-        if (upload.Accounts.GroupBy(a => (a.Broker, a.Last4, a.Name)).Any(g => g.Count() > 1))
-            errors.Add(nameof(request.Files), "Two files describe the same account.");
+        var upload = Parse(request.Files!, errors);
         if (errors.Any) return errors.ToResult<Plan>();
 
         var existing = await db.HoldingAccounts.ToListAsync(ct);
@@ -149,6 +126,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         {
             var account = Match(parsed, existing, request, errors);
             if (account is null) continue;
+
             if (account.Id != 0 && planned.Any(p => p.Account.Id == account.Id))
             {
                 errors.Add(nameof(request.Files), $"Two files describe the account {account.Name}.");
@@ -156,42 +134,8 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             }
 
             var previous = account.Id == 0 ? null : await LatestAsync(account.Id, ct);
-            var import = new HoldingsImport
-            {
-                AccountId = account.Id,
-                AsOf = parsed.AsOf ?? request.AsOf ?? calendar.TodayNewYork,
-                ImportedAt = time.GetUtcNow().UtcDateTime,
-                Source = parsed.Source,
-                Positions = parsed.Positions.Select(p => new Position
-                {
-                    Ticker = p.Ticker,
-                    Description = p.Description,
-                    Kind = p.Kind,
-                    Quantity = p.Quantity,
-                    CostBasis = p.CostBasis,
-                    FilePrice = p.Price,
-                    FileValue = p.Value,
-                    Lots = p.Lots.Select(ToEntity).ToList()
-                }).ToList()
-            };
-
-            foreach (var position in import.Positions.Where(p => p.Lots.Count == 0 && p.Kind == PositionKind.Security))
-            {
-                var file = upload.LotFiles.FirstOrDefault(f => f.Last4 == account.Last4 && f.Ticker == position.Ticker);
-                if (file is not null)
-                {
-                    usedLotFiles.Add(file);
-                    if (Math.Abs(file.Lots.Sum(l => l.Quantity) - position.Quantity!.Value) < 0.001m)
-                        position.Lots = file.Lots.Select(ToEntity).ToList();
-                    else
-                        upload.Warnings.Add($"{file.FileName}: the lots do not add up to the {position.Ticker} quantity, so they were not imported.");
-                }
-                else if (previous?.Positions.FirstOrDefault(p => p.Ticker == position.Ticker) is { Lots.Count: > 0 } old
-                         && old.Quantity == position.Quantity)
-                {
-                    position.Lots = old.Lots.Select(l => ToEntity(new ParsedLot(l.Acquired, l.Quantity, l.CostBasis, l.Origin, l.GrantDate))).ToList();
-                }
-            }
+            var import = BuildImport(account, parsed, request.AsOf);
+            AttachLots(account, import, previous, upload, usedLotFiles);
 
             if (previous is not null && import.AsOf < previous.AsOf)
                 upload.Warnings.Add($"{account.Name}: this file is older ({import.AsOf:yyyy-MM-dd}) than the current one ({previous.AsOf:yyyy-MM-dd}).");
@@ -203,6 +147,78 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             upload.Warnings.Add($"{file.FileName}: no {file.Ticker} position in an account ending {file.Last4}, so it was not imported.");
 
         return errors.Any ? errors.ToResult<Plan>() : ServiceResult<Plan>.Ok(new Plan(planned, upload.Warnings));
+    }
+
+    private static ParsedUpload Parse(List<HoldingsFile> files, ValidationErrors errors)
+    {
+        const string field = nameof(HoldingsImportRequest.Files);
+        var upload = new ParsedUpload();
+        foreach (var file in files)
+        {
+            var name = Path.GetFileName(file.Name ?? string.Empty);
+            if (file.Content is not { Length: > 0 and <= MaxFileBytes })
+            {
+                errors.Add(field, $"{name}: the file is empty or larger than 1 MB.");
+                continue;
+            }
+
+            try
+            {
+                HoldingsFileParser.Parse(name, file.Content, upload);
+            }
+            catch (HoldingsFileException e)
+            {
+                errors.Add(field, $"{name}: {e.Message}");
+            }
+        }
+
+        if (!errors.Any && upload.Accounts.Count == 0)
+            errors.Add(field, "Upload tax lot files together with the positions file.");
+        if (upload.Accounts.GroupBy(a => (a.Broker, a.Last4, a.Name)).Any(g => g.Count() > 1))
+            errors.Add(field, "Two files describe the same account.");
+        return upload;
+    }
+
+    private HoldingsImport BuildImport(HoldingAccount account, ParsedAccount parsed, DateOnly? asOf) => new()
+    {
+        AccountId = account.Id,
+        AsOf = parsed.AsOf ?? asOf ?? calendar.TodayNewYork,
+        ImportedAt = time.GetUtcNow().UtcDateTime,
+        Source = parsed.Source,
+        Positions = parsed.Positions.Select(p => new Position
+        {
+            Ticker = p.Ticker,
+            Description = p.Description,
+            Kind = p.Kind,
+            Quantity = p.Quantity,
+            CostBasis = p.CostBasis,
+            FilePrice = p.Price,
+            FileValue = p.Value,
+            Lots = p.Lots.Select(ToEntity).ToList()
+        }).ToList()
+    };
+
+    /// <summary>Lots from an uploaded lot file, or else the previous ones while the quantity is unchanged.</summary>
+    private static void AttachLots(
+        HoldingAccount account, HoldingsImport import, HoldingsImport? previous, ParsedUpload upload, HashSet<ParsedLotFile> used)
+    {
+        foreach (var position in import.Positions.Where(p => p.Lots.Count == 0 && p.Kind == PositionKind.Security))
+        {
+            var file = upload.LotFiles.FirstOrDefault(f => f.Last4 == account.Last4 && f.Ticker == position.Ticker);
+            if (file is null)
+            {
+                var old = previous?.Positions.FirstOrDefault(p => p.Ticker == position.Ticker);
+                if (old is not null && old.Quantity == position.Quantity)
+                    position.Lots = old.Lots.Select(l => ToEntity(new ParsedLot(l.Acquired, l.Quantity, l.CostBasis, l.Origin, l.GrantDate))).ToList();
+                continue;
+            }
+
+            used.Add(file);
+            if (Math.Abs(file.Lots.Sum(l => l.Quantity) - position.Quantity!.Value) < 0.001m)
+                position.Lots = file.Lots.Select(ToEntity).ToList();
+            else
+                upload.Warnings.Add($"{file.FileName}: the lots do not add up to the {position.Ticker} quantity, so they were not imported.");
+        }
     }
 
     private static HoldingAccount? Match(ParsedAccount parsed, List<HoldingAccount> existing, HoldingsImportRequest request, ValidationErrors errors)
