@@ -3,6 +3,8 @@ import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import type { TradeDto, TradeSetup, TradeStatus } from "../../api/generated/types.gen";
 import { SelectField, TextAreaField, TextField } from "../common/Fields";
+import { StrategySelect } from "../common/StrategySelect";
+import { useStrategies } from "../common/useStrategies";
 import { InlineMessage } from "../common/QueryState";
 import { SizerResultPanel } from "../Sizer/SizerResultPanel";
 import { SETUP_OPTIONS } from "../Sizer/setupOptions";
@@ -40,6 +42,11 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
   const editing = trade !== null;
 
   const [ticker, setTicker] = useState(trade?.ticker ?? "");
+  const { strategies, defaultKey } = useStrategies();
+  const [chosen, setChosen] = useState(trade?.strategy ?? "");
+  const strategy = chosen || defaultKey;
+  // An inactive strategy takes no new trades; a trade already in one can stay.
+  const selectable = strategies.filter((s) => s.active || s.key === trade?.strategy);
   const [status, setStatus] = useState<TradeStatus>(trade?.status ?? "Planned");
   const [setup, setSetup] = useState<TradeSetup>(trade?.setup ?? "Pullback");
   const [openDate, setOpenDate] = useState(trade?.openDate ?? "");
@@ -67,7 +74,9 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
   }, [rows, trade]);
 
   // The live sizer is for planning a new trade; an edited trade's own cost is already counted in available cash.
-  const sizer = useSizer(editing ? { entry: "", stop: "", target: "" } : { ticker, entry, stop, target });
+  const sizer = useSizer(
+    editing ? { entry: "", stop: "", target: "" } : { ticker, entry, stop, target, strategy: chosen },
+  );
 
   const showOpenDate = status === "Open" || status === "Closed";
   const showExit = status === "Closed";
@@ -105,6 +114,7 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
             id: trade.id,
             body: {
               ticker: trade.ticker,
+              strategy: strategy || undefined,
               setup,
               openDate: showOpenDate ? openDate || null : null,
               shares: sharesN,
@@ -122,6 +132,7 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
       : await dispatch(
           createTrade({
             ticker: ticker.trim().toUpperCase(),
+            strategy: strategy || undefined,
             status,
             setup,
             openDate: status === "Open" ? openDate || null : null,
@@ -172,6 +183,13 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
                 error={fieldErrors.status}
               />
             )}
+            <StrategySelect
+              id="trade-strategy"
+              strategies={selectable}
+              value={strategy}
+              onChange={setChosen}
+              error={fieldErrors.strategy}
+            />
             <SelectField
               id="trade-setup"
               label="Setup"
@@ -284,7 +302,12 @@ const TradeForm: React.FC<{ trade: TradeDto | null; onHide: () => void }> = ({ t
                     variant="outlined"
                     className="mt-3"
                     label={`Use ${sizer.result.shares} shares`}
-                    onClick={() => setShares(String(sizer.result?.shares ?? ""))}
+                    onClick={() => {
+                      if (!sizer.result) return;
+                      setShares(String(sizer.result.shares));
+                      if (!stop.trim()) setStop(String(sizer.result.stop));
+                      if (!target.trim()) setTarget(String(sizer.result.target));
+                    }}
                   />
                 )}
               </>

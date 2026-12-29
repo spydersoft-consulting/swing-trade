@@ -63,8 +63,10 @@ public sealed record TradeView(
     string? Signal, bool Stale,
     int? Shares, decimal? Position, decimal? Risk, decimal? Gain);
 
+public sealed record Strategy(string Key, bool IsDefault);
+
 public sealed record Trade(
-    int Id, string Ticker, string Status, string Setup, DateOnly? OpenDate, int Shares,
+    int Id, string Ticker, string Strategy, string Status, string Setup, DateOnly? OpenDate, int Shares,
     decimal EntryPrice, decimal StopPrice, decimal TargetPrice,
     decimal Position, decimal RiskDollars, decimal PlannedRewardRisk);
 
@@ -74,7 +76,7 @@ public sealed record BarsReply(IReadOnlyList<Bar> Bars);
 
 public sealed record Bar(DateOnly Date, decimal Close, decimal? Ma20, decimal? Ma50);
 
-/// <summary>Planned and open trades from the Swing Trade API, with their daily closes, and the holdings.</summary>
+/// <summary>The default strategy's planned and open trades, with their daily closes, and the holdings.</summary>
 public sealed class SwingTradePlugin : IHomeLensPlugin
 {
     /// <summary>The host's OpenID Connect sign-in connection type.</summary>
@@ -100,6 +102,13 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
         var trades = new List<Trade>();
         foreach (var status in Statuses)
             trades.AddRange(await api.GetAsync<List<Trade>>($"api/v1/trades?status={status}", cancellationToken));
+
+        if (trades.Count > 0)
+        {
+            var strategies = await api.GetAsync<List<Strategy>>("api/v1/strategies", cancellationToken);
+            var key = strategies.Single(s => s.IsDefault).Key;
+            trades.RemoveAll(t => t.Strategy != key);
+        }
 
         var problems = new List<string>();
         var series = new Dictionary<string, IReadOnlyList<Bar>>(StringComparer.Ordinal);

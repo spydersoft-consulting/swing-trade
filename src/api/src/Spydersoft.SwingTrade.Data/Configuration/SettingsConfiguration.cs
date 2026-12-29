@@ -11,7 +11,6 @@ public class SettingsConfiguration : IEntityTypeConfiguration<Settings>
         builder.ToTable("Settings");
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
-        builder.Property(s => s.StartingCapital).HasPrecision(18, 2);
         builder.Property(s => s.MaxRiskPct).HasPrecision(9, 6);
         builder.Property(s => s.MinRewardRisk).HasPrecision(9, 4);
         builder.Property(s => s.TaxSetAsideRate).HasPrecision(9, 6);

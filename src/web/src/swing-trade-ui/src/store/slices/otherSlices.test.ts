@@ -65,7 +65,9 @@ describe("dashboardSlice", () => {
 
 describe("notesSlice", () => {
   it("loads notes and puts a new note first", async () => {
-    api.notes.mockResolvedValue([{ id: 1, date: "2026-10-05", ticker: null, kind: "General", text: "old" }]);
+    api.notes.mockResolvedValue([
+      { id: 1, date: "2026-10-05", ticker: null, kind: "General", text: "old", strategy: "A" },
+    ]);
     const store = makeStore();
     await store.dispatch(fetchNotes());
 
@@ -74,9 +76,10 @@ describe("notesSlice", () => {
       date: "2026-10-12",
       ticker: null,
       kind: "Pass",
+      strategy: "A",
       text: "no clean pullback",
     });
-    await store.dispatch(createNote({ date: "2026-10-12", kind: "Pass", text: "no clean pullback" }));
+    await store.dispatch(createNote({ date: "2026-10-12", kind: "Pass", text: "no clean pullback", strategy: "A" }));
 
     expect(store.getState().notes.items.map((n) => n.id)).toEqual([2, 1]);
   });
@@ -85,7 +88,7 @@ describe("notesSlice", () => {
     api.createNote.mockRejectedValue(httpError(400, { errors: { Text: ["Text is required."] } }));
     const store = makeStore();
 
-    const result = await store.dispatch(createNote({ date: "2026-10-12", kind: "Pass", text: "" }));
+    const result = await store.dispatch(createNote({ date: "2026-10-12", kind: "Pass", text: "", strategy: "A" }));
 
     expect(result.payload).toMatchObject({ fieldErrors: { text: "Text is required." } });
   });

@@ -6,12 +6,13 @@ using Spydersoft.SwingTrade.Api.Refresh;
 using Spydersoft.SwingTrade.Api.Services;
 using Spydersoft.SwingTrade.Contracts.Settings;
 using Spydersoft.SwingTrade.Data;
+using Spydersoft.SwingTrade.Data.Entities;
 
 namespace Spydersoft.SwingTrade.Api.Mcp;
 
 /// <summary>
 /// What every tool returns: when the data is from (<c>asOf</c>, the last completed close), whether it is current
-/// (<c>dataStatus</c>), the Settings the numbers were computed under, and the same payload the REST endpoint returns.
+/// (<c>dataStatus</c>), the Settings the numbers were computed under (capital and limits of the strategy the call is about), and the same payload the REST endpoint returns.
 /// </summary>
 public sealed record McpEnvelope<T>(DateOnly? AsOf, string DataStatus, SettingsDto Settings, T Data);
 
@@ -46,10 +47,10 @@ public class McpEnvelopeFactory(SwingTradeDbContext db, SettingsService settings
 
     /// <param name="ticker">Scopes asOf to one instrument when the tool is about one.</param>
     /// <param name="alsoStale">Extra staleness evidence, such as a stale watchlist row.</param>
-    public async Task<string> WrapAsync<T>(T data, string? ticker = null, bool alsoStale = false, CancellationToken ct = default)
+    public async Task<string> WrapAsync<T>(T data, string? ticker = null, bool alsoStale = false, CancellationToken ct = default, Strategy? strategy = null)
     {
         var asOf = await AsOfAsync(ticker, ct);
-        var snapshot = await settings.GetAsync(ct);
+        var snapshot = await settings.GetAsync(ct, strategy);
         var envelope = new McpEnvelope<T>(asOf, DataStatus.From(alsoStale || calendar.IsStale(asOf)), snapshot, data);
         return JsonSerializer.Serialize(envelope, Json);
     }

@@ -19,6 +19,8 @@ public class TradeConfiguration : IEntityTypeConfiguration<Trade>
         builder.Property(t => t.Rationale).HasMaxLength(4000);
         builder.Property(t => t.Lessons).HasMaxLength(4000);
 
+        builder.HasOne<Strategy>().WithMany().HasForeignKey(t => t.StrategyId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(t => t.Status);
         builder.HasIndex(t => t.Ticker);
     }

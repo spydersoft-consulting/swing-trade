@@ -38,6 +38,7 @@ test("every tool result carries asOf, dataStatus and the settings snapshot", asy
   const trades = await json<TradeDto[]>(await api.reader.get("/api/v1/trades?status=Closed"));
   const calls: [string, Record<string, unknown>][] = [
     ["get_dashboard", {}],
+    ["list_strategies", {}],
     ["get_watchlist", {}],
     ["get_instrument", { ticker: "SPY" }],
     ["get_bars", { ticker: "SPY", days: 10 }],

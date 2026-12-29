@@ -5,7 +5,7 @@ using Spydersoft.SwingTrade.Data.Entities;
 
 namespace Spydersoft.SwingTrade.Api.Services;
 
-public class NoteService(SwingTradeDbContext db)
+public class NoteService(SwingTradeDbContext db, StrategyService strategies)
 {
     public async Task<List<NoteDto>> ListAsync(NoteListQuery query, CancellationToken ct = default)
     {
@@ -21,8 +21,16 @@ public class NoteService(SwingTradeDbContext db)
             notes = notes.Where(n => n.Ticker == ticker);
         }
 
+        var keys = await db.Strategies.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Key, ct);
+        if (!string.IsNullOrWhiteSpace(query.Strategy))
+        {
+            var wanted = StrategyService.Normalize(query.Strategy);
+            var id = keys.Where(k => k.Value == wanted).Select(k => (int?)k.Key).FirstOrDefault() ?? -1;
+            notes = notes.Where(n => n.StrategyId == id);
+        }
+
         var rows = await notes.OrderByDescending(n => n.Date).ThenByDescending(n => n.Id).ToListAsync(ct);
-        return rows.Select(ToDto).ToList();
+        return rows.Select(n => ToDto(n, n.StrategyId is { } s ? keys.GetValueOrDefault(s) : null)).ToList();
     }
 
     public async Task<ServiceResult<NoteDto>> CreateAsync(CreateNoteRequest request, CancellationToken ct = default)
@@ -35,12 +43,16 @@ public class NoteService(SwingTradeDbContext db)
         errors.MaxLength(nameof(request.Text), request.Text, 4000);
         errors.MaxLength(nameof(request.Ticker), request.Ticker, 16);
         if (!Enum.IsDefined(request.Kind)) errors.Add(nameof(request.Kind), "Unknown note kind.");
+        var strategy = await strategies.FindAsync(request.Strategy, ct);
+        if (strategy is null && !string.IsNullOrWhiteSpace(request.Strategy))
+            errors.Add(nameof(request.Strategy), $"Unknown strategy {request.Strategy.Trim()}.");
         if (errors.Any)
             return errors.ToResult<NoteDto>();
 
         var note = new JournalNote
         {
             Date = request.Date,
+            StrategyId = strategy?.Id,
             Ticker = string.IsNullOrWhiteSpace(request.Ticker) ? null : InstrumentService.Normalize(request.Ticker),
             Kind = request.Kind,
             Text = request.Text.Trim()
@@ -48,8 +60,8 @@ public class NoteService(SwingTradeDbContext db)
         db.JournalNotes.Add(note);
         await db.SaveChangesAsync(ct);
 
-        return ServiceResult<NoteDto>.Ok(ToDto(note));
+        return ServiceResult<NoteDto>.Ok(ToDto(note, strategy?.Key));
     }
 
-    private static NoteDto ToDto(JournalNote n) => new(n.Id, n.Date, n.Ticker, n.Kind, n.Text);
+    private static NoteDto ToDto(JournalNote n, string? strategy) => new(n.Id, n.Date, n.Ticker, n.Kind, n.Text, strategy);
 }

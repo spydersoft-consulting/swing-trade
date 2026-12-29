@@ -39,6 +39,15 @@
         "tags": [
           "Dashboard"
         ],
+        "parameters": [
+          {
+            "name": "strategy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -56,6 +65,44 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/comparison": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyComparisonDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyComparisonDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyComparisonDto"
+                  }
                 }
               }
             }
@@ -618,6 +665,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Strategy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -941,6 +995,150 @@
         }
       }
     },
+    "/api/v1/strategies": {
+      "get": {
+        "tags": [
+          "Strategies"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Strategies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStrategyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStrategyRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStrategyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/strategies/{key}": {
+      "put": {
+        "tags": [
+          "Strategies"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStrategyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStrategyRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStrategyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trades": {
       "get": {
         "tags": [
@@ -956,6 +1154,13 @@
           },
           {
             "name": "Ticker",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Strategy",
             "in": "query",
             "schema": {
               "type": "string"
@@ -1649,6 +1854,13 @@
               "string"
             ]
           },
+          "strategy": {
+            "maxLength": 16,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/NoteKind"
           },
@@ -1658,12 +1870,77 @@
           }
         }
       },
+      "CreateStrategyRequest": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "maxOpenPositions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "enforceCash": {
+            "type": "boolean"
+          },
+          "startingCapital": {
+            "type": "number",
+            "format": "double"
+          },
+          "stopLookback": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetLookback": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targetRMultiple": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CreateTradeRequest": {
         "type": "object",
         "properties": {
           "ticker": {
             "maxLength": 16,
             "type": "string"
+          },
+          "strategy": {
+            "maxLength": 16,
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/TradeStatus"
@@ -2264,7 +2541,8 @@
           "date",
           "ticker",
           "kind",
-          "text"
+          "text",
+          "strategy"
         ],
         "type": "object",
         "properties": {
@@ -2287,6 +2565,12 @@
           },
           "text": {
             "type": "string"
+          },
+          "strategy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2493,7 +2777,10 @@
             "format": "double"
           },
           "maxOpenPositions": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "minRewardRisk": {
@@ -2577,12 +2864,24 @@
             "format": "double"
           },
           "stop": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           },
           "target": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
+          },
+          "strategy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2608,7 +2907,8 @@
           "isOk",
           "warning",
           "availableCash",
-          "openCount"
+          "openCount",
+          "strategy"
         ],
         "type": "object",
         "properties": {
@@ -2703,6 +3003,143 @@
           "openCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "strategy": {
+            "type": "string"
+          }
+        }
+      },
+      "StrategyComparisonDto": {
+        "required": [
+          "key",
+          "name",
+          "active",
+          "closedTrades",
+          "openTrades",
+          "winRate",
+          "avgR",
+          "profitFactor",
+          "netPnl",
+          "planAdherence"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "closedTrades": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openTrades": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "winRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "avgR": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "profitFactor": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "netPnl": {
+            "type": "number",
+            "format": "double"
+          },
+          "planAdherence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "StrategyDto": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "active",
+          "isDefault",
+          "maxOpenPositions",
+          "enforceCash",
+          "startingCapital",
+          "stopLookback",
+          "targetLookback",
+          "targetRMultiple"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "maxOpenPositions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "enforceCash": {
+            "type": "boolean"
+          },
+          "startingCapital": {
+            "type": "number",
+            "format": "double"
+          },
+          "stopLookback": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetLookback": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targetRMultiple": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2734,7 +3171,8 @@
           "daysHeld",
           "riskOverLimit",
           "rewardRiskBelowMin",
-          "washSaleFlag"
+          "washSaleFlag",
+          "strategy"
         ],
         "type": "object",
         "properties": {
@@ -2866,6 +3304,9 @@
           },
           "washSaleFlag": {
             "type": "boolean"
+          },
+          "strategy": {
+            "type": "string"
           }
         }
       },
@@ -2937,17 +3378,9 @@
       "UpdateSettingsRequest": {
         "type": "object",
         "properties": {
-          "startingCapital": {
-            "type": "number",
-            "format": "double"
-          },
           "maxRiskPct": {
             "type": "number",
             "format": "double"
-          },
-          "maxOpenPositions": {
-            "type": "integer",
-            "format": "int32"
           },
           "minRewardRisk": {
             "type": "number",
@@ -2982,12 +3415,73 @@
           }
         }
       },
+      "UpdateStrategyRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "maxOpenPositions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "enforceCash": {
+            "type": "boolean"
+          },
+          "startingCapital": {
+            "type": "number",
+            "format": "double"
+          },
+          "stopLookback": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetLookback": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targetRMultiple": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "UpdateTradeRequest": {
         "type": "object",
         "properties": {
           "ticker": {
             "maxLength": 16,
             "type": "string"
+          },
+          "strategy": {
+            "maxLength": 16,
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "setup": {
             "$ref": "#/components/schemas/TradeSetup"
@@ -3173,6 +3667,9 @@
     },
     {
       "name": "Sizer"
+    },
+    {
+      "name": "Strategies"
     },
     {
       "name": "Trades"

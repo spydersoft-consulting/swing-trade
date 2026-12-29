@@ -70,7 +70,7 @@ test.describe("create", () => {
   });
 
   test("POST /trades creates an Open trade when it has an open date", async ({ tracked }) => {
-    const open = await tracked.trade(plan({ status: "Open", openDate: "2026-10-09" }));
+    const open = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-10-09" }));
 
     expect(open.status).toBe("Open");
     expect(open.openDate).toBe("2026-10-09");
@@ -173,7 +173,7 @@ test.describe("status transitions", () => {
     const planned = await tracked.trade(plan());
     expect((await api.trader.post(`/api/v1/trades/${planned.id}/close`, { data: { exitPrice: 200, exitDate: "2026-10-12" } })).status(), "close a Planned trade").toBe(409);
 
-    const open = await tracked.trade(plan({ status: "Open", openDate: "2026-10-09" }));
+    const open = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-10-09" }));
     await expectFieldErrors(await api.trader.post(`/api/v1/trades/${open.id}/close`, { data: { exitPrice: 0, exitDate: "2026-10-12" } }), "ExitPrice");
     await expectFieldErrors(await api.trader.post(`/api/v1/trades/${open.id}/close`, { data: { exitPrice: 200, exitDate: "2026-10-01" } }), "ExitDate");
 
@@ -204,6 +204,7 @@ test.describe("wash sale", () => {
     await json(await api.trader.post(`/api/v1/trades/${loser.id}/close`, { data: { exitPrice: 48.5, exitDate: "2026-10-05" } }));
 
     const within = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-11-04", entryPrice: 50, stopPrice: 48, targetPrice: 55, shares: 10 }));
+    await json(await api.trader.post(`/api/v1/trades/${within.id}/close`, { data: { exitPrice: 51, exitDate: "2026-11-04" } }));
     const outside = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-11-05", entryPrice: 50, stopPrice: 48, targetPrice: 55, shares: 10 }));
     const otherTicker = await tracked.trade(plan({ ticker: "XLK", status: "Open", openDate: "2026-10-09" }));
 

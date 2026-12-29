@@ -49,7 +49,7 @@ public static class PositionSizer
         var riskBudget = capital * s.MaxRiskPct;
         var riskPerShare = input.Entry - input.Stop;
         var maxEntry = (input.Target + s.MinRewardRisk * input.Stop) / (1m + s.MinRewardRisk);
-        var warn = input.OpenCount >= s.MaxOpenPositions;
+        var warn = s.MaxOpenPositions is { } limit && input.OpenCount >= limit;
 
         if (riskPerShare <= 0m)
         {

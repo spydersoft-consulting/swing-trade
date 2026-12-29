@@ -9,10 +9,12 @@ export interface SizerInput {
   entry: string;
   stop: string;
   target: string;
+  /** Strategy key; empty means the default strategy. */
+  strategy?: string;
 }
 
 export interface SizerState {
-  /** All three prices parse as positive numbers, so a calculation was requested. */
+  /** Entry is a positive number, and stop and target are too or are left to the strategy, so a calculation was requested. */
   ready: boolean;
   loading: boolean;
   result: SizerResultDto | null;
@@ -30,7 +32,11 @@ export function useSizer(input: SizerInput, debounceMs: number = SIZER_DEBOUNCE_
   const stop = parseDecimal(input.stop);
   const target = parseDecimal(input.target);
   const ticker = input.ticker?.trim().toUpperCase() || undefined;
-  const ready = entry !== null && stop !== null && target !== null && entry > 0 && stop > 0 && target > 0;
+  const strategy = input.strategy || undefined;
+  // With a ticker, a blank stop or target is filled from the strategy's rule.
+  const usable = (text: string, value: number | null) =>
+    value !== null ? value > 0 : ticker !== undefined && text.trim() === "";
+  const ready = entry !== null && entry > 0 && usable(input.stop, stop) && usable(input.target, target);
 
   const [state, setState] = useState<SizerState>({ ready: false, loading: false, result: null, problem: null });
   const sequence = useRef(0);
@@ -44,7 +50,7 @@ export function useSizer(input: SizerInput, debounceMs: number = SIZER_DEBOUNCE_
     setState((s) => ({ ...s, ready: true, loading: true, problem: null }));
     const timer = setTimeout(() => {
       swingTradeApi
-        .size({ ticker, entry: entry!, stop: stop!, target: target! })
+        .size({ ticker, strategy, entry: entry!, stop: stop ?? undefined, target: target ?? undefined })
         .then((result) => {
           if (id === sequence.current) setState({ ready: true, loading: false, result, problem: null });
         })
@@ -54,7 +60,7 @@ export function useSizer(input: SizerInput, debounceMs: number = SIZER_DEBOUNCE_
         });
     }, debounceMs);
     return () => clearTimeout(timer);
-  }, [ready, entry, stop, target, ticker, debounceMs]);
+  }, [ready, entry, stop, target, ticker, strategy, debounceMs]);
 
   return state;
 }

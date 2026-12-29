@@ -168,6 +168,9 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("StrategyId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -180,6 +183,8 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Date");
+
+                    b.HasIndex("StrategyId");
 
                     b.ToTable("JournalNotes");
                 });
@@ -392,9 +397,6 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
 
-                    b.Property<int>("MaxOpenPositions")
-                        .HasColumnType("integer");
-
                     b.Property<decimal>("MaxPositionPct")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
@@ -420,10 +422,6 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<decimal>("StartingCapital")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
                     b.Property<decimal>("TaxSetAsideRate")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
@@ -434,6 +432,62 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Settings", (string)null);
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Strategy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("EnforceCash")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("MaxOpenPositions")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("StartingCapital")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("StopLookback")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TargetLookback")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TargetRMultiple")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("Strategies");
                 });
 
             modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Trade", b =>
@@ -489,6 +543,9 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<int>("StrategyId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("TargetPrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -505,6 +562,8 @@ namespace Spydersoft.SwingTrade.Data.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("StrategyId");
+
                     b.HasIndex("Ticker");
 
                     b.ToTable("Trades");
@@ -517,6 +576,14 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.JournalNote", b =>
+                {
+                    b.HasOne("Spydersoft.SwingTrade.Data.Entities.Strategy", null)
+                        .WithMany()
+                        .HasForeignKey("StrategyId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Lot", b =>
@@ -534,6 +601,15 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                         .WithMany("Positions")
                         .HasForeignKey("ImportId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Trade", b =>
+                {
+                    b.HasOne("Spydersoft.SwingTrade.Data.Entities.Strategy", null)
+                        .WithMany()
+                        .HasForeignKey("StrategyId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

@@ -6,7 +6,7 @@ using Spydersoft.SwingTrade.Rules;
 
 namespace Spydersoft.SwingTrade.Api.Services;
 
-public class TradeService(SwingTradeDbContext db, SettingsService settings, TimeProvider clock)
+public class TradeService(SwingTradeDbContext db, SettingsService settings, StrategyService strategies, TimeProvider clock)
 {
     public async Task<List<TradeDto>> ListAsync(TradeListQuery query, CancellationToken ct = default)
     {
@@ -22,13 +22,19 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
             rows = rows.Where(t => t.Ticker == ticker);
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Strategy))
+        {
+            var key = StrategyService.Normalize(query.Strategy);
+            rows = rows.Where(t => ctx.KeyOf(t) == key);
+        }
+
         return rows.OrderByDescending(t => t.OpenDate ?? DateOnly.MaxValue).ThenByDescending(t => t.Id)
             .Select(ctx.ToDto).ToList();
     }
 
-    /// <summary>Closed trades with their P&L under current settings, for the wash-sale rules (watchlist re-entry date).</summary>
+    /// <summary>The default strategy's closed trades, for the wash-sale rules (watchlist re-entry date).</summary>
     public async Task<IReadOnlyList<ClosedTradeRef>> ClosedRefsAsync(CancellationToken ct = default) =>
-        (await LoadContextAsync(ct)).Closed;
+        (await LoadContextAsync(ct)).DefaultClosed;
 
     public async Task<ServiceResult<TradeDto>> GetAsync(int id, CancellationToken ct = default)
     {
@@ -48,6 +54,13 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
         await ValidateAsync(errors, new Fields(ticker, request.Status, request.Setup, request.Shares, request.EntryPrice,
             request.StopPrice, request.TargetPrice, request.OpenDate, null, null), ct);
         errors.MaxLength(nameof(request.Rationale), request.Rationale, 4000);
+        var strategy = await strategies.FindAsync(request.Strategy, ct);
+        if (strategy is null)
+            errors.Add(nameof(request.Strategy), $"Unknown strategy {request.Strategy?.Trim()}.".Replace(" .", ".", StringComparison.Ordinal));
+        else if (!strategy.Active)
+            errors.Add(nameof(request.Strategy), $"Strategy {strategy.Key} is not active.");
+        else
+            await CheckOneLiveTradeAsync(errors, ticker, strategy, null, ct);
         if (errors.Any)
             return errors.ToResult<TradeDto>();
 
@@ -55,6 +68,7 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
         var trade = new Trade
         {
             Ticker = ticker,
+            StrategyId = strategy!.Id,
             Status = request.Status,
             Setup = request.Setup,
             OpenDate = request.OpenDate,
@@ -85,9 +99,20 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
             request.StopPrice, request.TargetPrice, request.OpenDate, request.ExitPrice, request.ExitDate), ct);
         errors.MaxLength(nameof(request.Rationale), request.Rationale, 4000);
         errors.MaxLength(nameof(request.Lessons), request.Lessons, 4000);
+        var strategyId = trade.StrategyId;
+        var strategy = string.IsNullOrWhiteSpace(request.Strategy)
+            ? await db.Strategies.AsNoTracking().FirstOrDefaultAsync(s => s.Id == strategyId, ct)
+            : await strategies.FindAsync(request.Strategy, ct);
+        if (strategy is null)
+            errors.Add(nameof(request.Strategy), "Unknown strategy.");
+        else if (strategy.Id != trade.StrategyId && !strategy.Active)
+            errors.Add(nameof(request.Strategy), $"Strategy {strategy.Key} is not active.");
+        else if (trade.Status is TradeStatus.Planned or TradeStatus.Open && (strategy.Id != trade.StrategyId || ticker != trade.Ticker))
+            await CheckOneLiveTradeAsync(errors, ticker, strategy, id, ct);
         if (errors.Any)
             return errors.ToResult<TradeDto>();
 
+        trade.StrategyId = strategy!.Id;
         trade.Ticker = ticker;
         trade.Setup = request.Setup;
         trade.OpenDate = request.OpenDate;
@@ -196,6 +221,13 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
         return await GetAsync(id, ct);
     }
 
+    private async Task CheckOneLiveTradeAsync(ValidationErrors e, string ticker, Strategy strategy, int? except, CancellationToken ct)
+    {
+        if (await db.Trades.AnyAsync(t => t.Ticker == ticker && t.StrategyId == strategy.Id && t.Id != except
+                && (t.Status == TradeStatus.Planned || t.Status == TradeStatus.Open), ct))
+            e.Add("Ticker", $"{ticker} already has a planned or open trade under strategy {strategy.Key}.");
+    }
+
     private sealed record Fields(
         string Ticker, TradeStatus Status, TradeSetup Setup, int Shares, decimal Entry, decimal Stop, decimal Target,
         DateOnly? OpenDate, decimal? ExitPrice, DateOnly? ExitDate);
@@ -253,43 +285,60 @@ public class TradeService(SwingTradeDbContext db, SettingsService settings, Time
 
     private async Task<TradeContext> LoadContextAsync(CancellationToken ct)
     {
-        var s = await settings.GetRulesAsync(ct);
+        var global = await settings.GetRulesAsync(ct);
         var trades = await db.Trades.AsNoTracking().ToListAsync(ct);
+        var all = await db.Strategies.AsNoTracking().ToListAsync(ct);
         var groups = await db.Instruments.AsNoTracking().Where(i => i.WashSaleGroup != null)
             .ToDictionaryAsync(i => i.Ticker, i => i.WashSaleGroup!, ct);
 
+        var books = all.ToDictionary(x => x.Id, x => BookFor(x.Key, SettingsMapping.Apply(global, x), trades.Where(t => t.StrategyId == x.Id), groups));
+        var defaultId = all.FirstOrDefault(x => x.IsDefault)?.Id;
+        return new TradeContext(trades, books, defaultId, groups);
+    }
+
+    private static StrategyBook BookFor(
+        string key, RulesSettings s, IEnumerable<Trade> trades, Dictionary<string, string> groups)
+    {
+        var own = trades.ToList();
         decimal? accountValue = null;
         if (s.RiskBasis == RiskBasis.AccountValue)
-            accountValue = DashboardCalculator.Compute(trades.Select(TradeMapping.ToDashboardTrade).ToList(), s, null).AccountValue;
+            accountValue = DashboardCalculator.Compute(own.Select(TradeMapping.ToDashboardTrade).ToList(), s, null).AccountValue;
         var capital = PositionSizer.CapitalFor(s, accountValue);
 
-        var closed = trades
+        var closed = own
             .Where(t => t is { Status: TradeStatus.Closed, OpenDate: not null, ExitDate: not null, ExitPrice: not null })
             .Select(t => new ClosedTradeRef(
                 t.Id, t.Ticker, groups.GetValueOrDefault(t.Ticker), t.OpenDate!.Value, t.ExitDate!.Value,
                 TradeMath.Compute(TradeMapping.ToInput(t), s, capital).Pnl ?? 0m))
             .ToList();
 
-        return new TradeContext(trades, s, capital, closed, groups);
+        return new StrategyBook(key, s, capital, closed);
     }
 
+    /// <summary>What one strategy's trades are computed against: its limits, risk capital and own closed trades.</summary>
+    private sealed record StrategyBook(string Key, RulesSettings Rules, decimal Capital, List<ClosedTradeRef> Closed);
+
     private sealed class TradeContext(
-        List<Trade> trades, RulesSettings s, decimal capital, List<ClosedTradeRef> closed, Dictionary<string, string> groups)
+        List<Trade> trades, Dictionary<int, StrategyBook> books, int? defaultId, Dictionary<string, string> groups)
     {
         public List<Trade> Trades { get; } = trades;
-        public List<ClosedTradeRef> Closed => closed;
+        public List<ClosedTradeRef> DefaultClosed => defaultId is { } id ? books[id].Closed : [];
+
+        public string KeyOf(Trade t) => books[t.StrategyId].Key;
 
         public TradeDto ToDto(Trade t)
         {
-            var m = TradeMath.Compute(TradeMapping.ToInput(t), s, capital);
+            var book = books[t.StrategyId];
+            var s = book.Rules;
+            var m = TradeMath.Compute(TradeMapping.ToInput(t), s, book.Capital);
             var washSale = t is { Status: TradeStatus.Open or TradeStatus.Closed, OpenDate: not null }
-                && WashSale.IsFlagged(t.Id, t.Ticker, groups.GetValueOrDefault(t.Ticker), t.OpenDate.Value, closed, s);
+                && WashSale.IsFlagged(t.Id, t.Ticker, groups.GetValueOrDefault(t.Ticker), t.OpenDate.Value, book.Closed, s);
 
             return new TradeDto(
                 t.Id, t.Ticker, t.Status, t.Setup, t.OpenDate, t.Shares, t.EntryPrice, t.StopPrice, t.TargetPrice,
                 t.ExitPrice, t.ExitDate, t.FollowedPlan, t.Rationale, t.Lessons, t.CreatedAt, t.UpdatedAt,
                 m.Position, m.RiskDollars, m.RiskPct, m.PlannedRewardRisk, m.Pnl, m.PnlPct, m.RMultiple, m.DaysHeld,
-                m.RiskOverLimit, m.RewardRiskBelowMin, washSale);
+                m.RiskOverLimit, m.RewardRiskBelowMin, washSale, book.Key);
         }
     }
 }

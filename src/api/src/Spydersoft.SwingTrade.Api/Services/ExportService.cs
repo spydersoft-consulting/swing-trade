@@ -18,7 +18,7 @@ public class ExportService(TradeService trades, TimeProvider clock)
     [
         "Id", "Ticker", "Status", "Setup", "OpenDate", "Shares", "EntryPrice", "StopPrice", "TargetPrice", "ExitPrice",
         "ExitDate", "Position", "RiskDollars", "RiskPct", "PlannedRewardRisk", "Pnl", "PnlPct", "RMultiple", "DaysHeld",
-        "WashSaleFlag", "FollowedPlan", "Rationale", "Lessons"
+        "WashSaleFlag", "FollowedPlan", "Rationale", "Lessons", "Strategy"
     ];
 
     public string FileName()
@@ -47,7 +47,7 @@ public class ExportService(TradeService trades, TimeProvider clock)
                 Fixed(t.Position, 2), Fixed(t.RiskDollars, 2), Fixed(t.RiskPct, 6), Fixed(t.PlannedRewardRisk, 3),
                 Fixed(t.Pnl, 2), Fixed(t.PnlPct, 6), Fixed(t.RMultiple, 3), t.DaysHeld is { } d ? Num(d) : string.Empty,
                 t.WashSaleFlag ? "true" : "false", t.FollowedPlan is { } f ? (f ? "true" : "false") : string.Empty,
-                t.Rationale ?? string.Empty, t.Lessons ?? string.Empty
+                t.Rationale ?? string.Empty, t.Lessons ?? string.Empty, t.Strategy
             ];
             sb.Append(string.Join(',', fields.Select(Escape))).Append("\r\n");
         }

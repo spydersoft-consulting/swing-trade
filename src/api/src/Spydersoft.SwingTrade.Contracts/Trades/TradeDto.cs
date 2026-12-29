@@ -30,4 +30,5 @@ public sealed record TradeDto(
     int? DaysHeld,
     bool RiskOverLimit,
     bool RewardRiskBelowMin,
-    bool WashSaleFlag);
+    bool WashSaleFlag,
+    string Strategy);

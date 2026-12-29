@@ -10,6 +10,7 @@ public class SwingTradeDbContext(DbContextOptions<SwingTradeDbContext> options) 
     public DbSet<Instrument> Instruments => Set<Instrument>();
     public DbSet<PriceBar> PriceBars => Set<PriceBar>();
     public DbSet<IndicatorSnapshot> IndicatorSnapshots => Set<IndicatorSnapshot>();
+    public DbSet<Strategy> Strategies => Set<Strategy>();
     public DbSet<Trade> Trades => Set<Trade>();
     public DbSet<JournalNote> JournalNotes => Set<JournalNote>();
     public DbSet<RefreshRun> RefreshRuns => Set<RefreshRun>();
@@ -23,6 +24,7 @@ public class SwingTradeDbContext(DbContextOptions<SwingTradeDbContext> options) 
         modelBuilder.ApplyConfiguration(new InstrumentConfiguration());
         modelBuilder.ApplyConfiguration(new PriceBarConfiguration());
         modelBuilder.ApplyConfiguration(new IndicatorSnapshotConfiguration());
+        modelBuilder.ApplyConfiguration(new StrategyConfiguration());
         modelBuilder.ApplyConfiguration(new TradeConfiguration());
         modelBuilder.ApplyConfiguration(new JournalNoteConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshRunConfiguration());

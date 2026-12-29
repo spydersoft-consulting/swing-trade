@@ -11,6 +11,7 @@ import type {
   DashboardDto,
   SettingsDto,
   SizerResultDto,
+  StrategyDto,
   TradeDto,
   WatchlistRowDto,
 } from "../api/generated/types.gen";
@@ -136,6 +137,7 @@ export const trade = (overrides: Partial<TradeDto> = {}): TradeDto => ({
   riskOverLimit: false,
   rewardRiskBelowMin: false,
   washSaleFlag: false,
+  strategy: "A",
   ...overrides,
 });
 
@@ -161,6 +163,22 @@ export const sizerResult = (overrides: Partial<SizerResultDto> = {}): SizerResul
   warning: null,
   availableCash: 1950,
   openCount: 0,
+  strategy: "A",
+  ...overrides,
+});
+
+export const strategy = (overrides: Partial<StrategyDto> = {}): StrategyDto => ({
+  key: "A",
+  name: "Current rules",
+  description: null,
+  active: true,
+  isDefault: true,
+  maxOpenPositions: 3,
+  enforceCash: true,
+  startingCapital: 2000,
+  stopLookback: 20,
+  targetLookback: 20,
+  targetRMultiple: null,
   ...overrides,
 });
 

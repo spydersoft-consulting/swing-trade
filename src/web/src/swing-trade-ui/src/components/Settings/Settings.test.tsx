@@ -5,10 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "./Settings";
 import { DEFAULT_SETTINGS, FIELDS, toFormValues, toRequest } from "./settingsFields";
 import { swingTradeApi } from "../../api/swingTradeApi";
-import { renderScreen, settings, type Persona } from "../../test/utils";
+import { renderScreen, settings, strategy, type Persona } from "../../test/utils";
 
 vi.mock("../../api/swingTradeApi", () => ({
-  swingTradeApi: { settings: vi.fn(), updateSettings: vi.fn(), mcpInfo: vi.fn(), mcpCalls: vi.fn() },
+  swingTradeApi: {
+    settings: vi.fn(),
+    updateSettings: vi.fn(),
+    mcpInfo: vi.fn(),
+    mcpCalls: vi.fn(),
+    strategies: vi.fn(),
+    createStrategy: vi.fn(),
+    updateStrategy: vi.fn(),
+  },
 }));
 
 const api = vi.mocked(swingTradeApi);
@@ -27,6 +35,7 @@ const field = (name: RegExp) => screen.getByLabelText(name);
 beforeEach(() => {
   vi.resetAllMocks();
   api.settings.mockResolvedValue(settings());
+  api.strategies.mockResolvedValue([strategy()]);
   api.mcpInfo.mockResolvedValue({
     endpointUrl: "https://swing.example/mcp",
     ownerSubject: "owner-sub-1",
@@ -62,9 +71,7 @@ describe("Settings form", () => {
     renderSettings("reader");
     await screen.findByLabelText(/Max risk per trade/);
 
-    expect(field(/Starting capital/)).toHaveValue("2000");
     expect(field(/Max risk per trade/)).toHaveValue("1.5");
-    expect(field(/Max open positions/)).toHaveValue("3");
     expect(field(/Minimum reward : risk/)).toHaveValue("2");
     expect(field(/Tax set-aside rate/)).toHaveValue("27");
     expect(field(/Wash-sale window/)).toHaveValue("30");
@@ -125,9 +132,7 @@ describe("Settings form", () => {
 
     await waitFor(() =>
       expect(api.updateSettings).toHaveBeenCalledWith({
-        startingCapital: 2000,
         maxRiskPct: 0.07,
-        maxOpenPositions: 3,
         minRewardRisk: 2,
         taxSetAsideRate: 0.27,
         washSaleWindowDays: 30,
@@ -146,7 +151,6 @@ describe("Settings form", () => {
     api.settings.mockResolvedValue(
       settings({
         maxRiskPct: 0.03,
-        maxOpenPositions: 5,
         taxSetAsideRate: 0.2,
         pullbackBandLow: -0.02,
         pullbackBandHigh: 0.04,
@@ -161,7 +165,6 @@ describe("Settings form", () => {
     await user.click(screen.getByRole("button", { name: "Reset to defaults" }));
 
     expect(field(/Max risk per trade/)).toHaveValue("1.5");
-    expect(field(/Max open positions/)).toHaveValue("3");
     expect(field(/Tax set-aside rate/)).toHaveValue("27");
     expect(field(/Pullback band, low/)).toHaveValue("-1");
     expect(field(/Pullback band, high/)).toHaveValue("2");
@@ -174,9 +177,7 @@ describe("Settings form", () => {
 
   it("the defaults match the plan", () => {
     expect(DEFAULT_SETTINGS).toEqual({
-      startingCapital: 2000,
       maxRiskPct: 0.015,
-      maxOpenPositions: 3,
       minRewardRisk: 2,
       taxSetAsideRate: 0.27,
       washSaleWindowDays: 30,
@@ -194,8 +195,8 @@ describe("Settings form", () => {
     renderSettings("admin");
     await screen.findByLabelText(/Max risk per trade/);
 
-    await user.clear(field(/Max open positions/));
-    await user.type(field(/Max open positions/), "2.5");
+    await user.clear(field(/Wash-sale window/));
+    await user.type(field(/Wash-sale window/), "2.5");
     await user.clear(field(/Max risk per trade/));
     await user.type(field(/Max risk per trade/), "abc");
     await user.click(screen.getByRole("button", { name: "Save settings" }));
@@ -282,5 +283,53 @@ describe("MCP panel", () => {
     api.mcpInfo.mockRejectedValue(httpError(500));
     renderSettings("admin");
     expect(await screen.findByText("Could not load the MCP panel")).toBeInTheDocument();
+  });
+});
+
+describe("Strategies on the Settings page", () => {
+  it("lists them and offers no editing to a non-admin", async () => {
+    renderSettings("trader");
+    expect(await screen.findByText("A: Current rules (default)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add strategy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit strategy A" })).not.toBeInTheDocument();
+  });
+
+  it("creates a strategy with an R-multiple target and no position limit", async () => {
+    const user = userEvent.setup();
+    api.createStrategy.mockResolvedValue(strategy({ key: "B", name: "Two R", isDefault: false }));
+    renderSettings("admin");
+    await user.click(await screen.findByRole("button", { name: "Add strategy" }));
+
+    await user.type(screen.getByLabelText("Key"), "b");
+    await user.type(screen.getByLabelText("Name"), "Two R");
+    await user.selectOptions(screen.getByLabelText("Target rule"), "multiple");
+    await user.click(screen.getByRole("button", { name: "Save strategy" }));
+
+    await waitFor(() =>
+      expect(api.createStrategy).toHaveBeenCalledWith({
+        key: "B",
+        name: "Two R",
+        description: null,
+        active: true,
+        isDefault: false,
+        enforceCash: false,
+        maxOpenPositions: null,
+        startingCapital: 2000,
+        stopLookback: 20,
+        targetLookback: null,
+        targetRMultiple: 2,
+      }),
+    );
+  });
+
+  it("edits a strategy and shows the API's field error", async () => {
+    const user = userEvent.setup();
+    api.updateStrategy.mockRejectedValue(httpError(400, { errors: { StopLookback: ["Must be 5 to 120 bars."] } }));
+    renderSettings("admin");
+    await user.click(await screen.findByRole("button", { name: "Edit strategy A" }));
+    await user.click(screen.getByRole("button", { name: "Save strategy" }));
+
+    expect(await screen.findByText("Must be 5 to 120 bars.")).toBeInTheDocument();
+    expect(api.updateStrategy).toHaveBeenCalledWith("A", expect.objectContaining({ maxOpenPositions: 3 }));
   });
 });

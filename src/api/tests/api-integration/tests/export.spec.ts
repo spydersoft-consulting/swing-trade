@@ -5,7 +5,7 @@ import type { TradeDto } from "./types";
 const HEADER = [
   "Id", "Ticker", "Status", "Setup", "OpenDate", "Shares", "EntryPrice", "StopPrice", "TargetPrice", "ExitPrice",
   "ExitDate", "Position", "RiskDollars", "RiskPct", "PlannedRewardRisk", "Pnl", "PnlPct", "RMultiple", "DaysHeld",
-  "WashSaleFlag", "FollowedPlan", "Rationale", "Lessons",
+  "WashSaleFlag", "FollowedPlan", "Rationale", "Lessons", "Strategy",
 ];
 
 test("GET /export/trades.csv is a CSV attachment with a dated filename", async ({ api }) => {

@@ -1,11 +1,14 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Dashboard } from "./Dashboard";
 import { swingTradeApi } from "../../api/swingTradeApi";
-import { dashboard, renderScreen, settings } from "../../test/utils";
+import { dashboard, renderScreen, settings, strategy } from "../../test/utils";
 
-vi.mock("../../api/swingTradeApi", () => ({ swingTradeApi: { dashboard: vi.fn(), settings: vi.fn() } }));
+vi.mock("../../api/swingTradeApi", () => ({
+  swingTradeApi: { dashboard: vi.fn(), settings: vi.fn(), strategies: vi.fn(), strategyComparison: vi.fn() },
+}));
 vi.mock("../common/LineChart", () => ({
   LineChart: (props: { labels: string[]; series: { label: string; values: (number | null)[] }[] }) => (
     <div data-testid="line-chart" data-labels={props.labels.join("|")} data-values={props.series[0].values.join("|")}>
@@ -19,6 +22,8 @@ const api = vi.mocked(swingTradeApi);
 beforeEach(() => {
   vi.resetAllMocks();
   api.settings.mockResolvedValue(settings());
+  api.strategies.mockResolvedValue([strategy()]);
+  api.strategyComparison.mockResolvedValue([]);
 });
 
 describe("Dashboard", () => {
@@ -140,6 +145,37 @@ describe("Dashboard", () => {
     expect(
       await screen.findByText(/Cash available for new trades: \$1,050.25 \(planned orders reserve \$942.30\)/),
     ).toBeInTheDocument();
+  });
+
+  it("switches strategy and compares them side by side", async () => {
+    api.strategies.mockResolvedValue([
+      strategy(),
+      strategy({ key: "B", name: "Closer stop", isDefault: false, maxOpenPositions: null, startingCapital: 500 }),
+    ]);
+    api.strategyComparison.mockResolvedValue([
+      {
+        key: "B",
+        name: "Closer stop",
+        active: true,
+        closedTrades: 4,
+        openTrades: 1,
+        winRate: 0.5,
+        avgR: 0.4,
+        profitFactor: null,
+        netPnl: 12.5,
+        planAdherence: 1,
+      },
+    ]);
+    api.dashboard.mockResolvedValue(dashboard({ openCount: 5 }));
+    const user = userEvent.setup();
+    renderScreen(<Dashboard />);
+
+    expect(await screen.findByTestId("strategy-comparison")).toHaveTextContent("B: Closer stop");
+    await user.selectOptions(screen.getByLabelText("Strategy"), "B");
+
+    await waitFor(() => expect(api.dashboard).toHaveBeenLastCalledWith("B"));
+    expect(await screen.findByText("No position limit")).toBeInTheDocument();
+    expect(screen.getByTestId("kpi-account")).toHaveTextContent("$500.00");
   });
 
   it("shows a retryable error", async () => {

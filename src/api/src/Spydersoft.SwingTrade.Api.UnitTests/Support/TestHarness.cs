@@ -22,13 +22,14 @@ internal sealed class TestHarness : IDisposable
         Clock = new FakeTimeProvider();
         Settings = new SettingsService(Db);
         Instruments = new InstrumentService(Db);
-        Trades = new TradeService(Db, Settings, Clock);
-        Notes = new NoteService(Db);
-        Dashboard = new DashboardService(Db, Settings);
+        Strategies = new StrategyService(Db);
+        Trades = new TradeService(Db, Settings, Strategies, Clock);
+        Notes = new NoteService(Db, Strategies);
+        Dashboard = new DashboardService(Db, Settings, Strategies);
         Calendar = new MarketCalendar(Clock);
         Watchlist = new WatchlistService(Db, Settings, Trades, Calendar);
         Bars = new BarService(Db, Clock);
-        Sizer = new SizerService(Db, Settings, Dashboard);
+        Sizer = new SizerService(Db, Settings, Dashboard, Strategies, Bars);
         Export = new ExportService(Trades, Clock);
     }
 
@@ -36,6 +37,7 @@ internal sealed class TestHarness : IDisposable
     public FakeTimeProvider Clock { get; }
     public SettingsService Settings { get; }
     public InstrumentService Instruments { get; }
+    public StrategyService Strategies { get; }
     public TradeService Trades { get; }
     public NoteService Notes { get; }
     public DashboardService Dashboard { get; }
@@ -53,10 +55,11 @@ internal sealed class TestHarness : IDisposable
     }
 
     /// <summary>Adds a closed trade directly (the API cannot create one in a single call).</summary>
-    public async Task<Trade> AddClosedAsync(string ticker, decimal entry, decimal exit, DateOnly open, DateOnly close, int shares = 10, decimal stop = 0m)
+    public async Task<Trade> AddClosedAsync(string ticker, decimal entry, decimal exit, DateOnly open, DateOnly close, int shares = 10, decimal stop = 0m, int? strategyId = null)
     {
         var trade = new Trade
         {
+            StrategyId = strategyId ?? (await DefaultStrategyAsync()).Id,
             Ticker = ticker,
             Status = TradeStatus.Closed,
             Setup = TradeSetup.Pullback,
@@ -73,6 +76,14 @@ internal sealed class TestHarness : IDisposable
         Db.Trades.Add(trade);
         await Db.SaveChangesAsync();
         return trade;
+    }
+
+    public Task<Strategy> DefaultStrategyAsync() => Db.Strategies.SingleAsync(s => s.IsDefault);
+
+    public async Task ChangeDefaultStrategyAsync(Action<Strategy> change)
+    {
+        change(await DefaultStrategyAsync());
+        await Db.SaveChangesAsync();
     }
 
     public void Dispose() => Db.Dispose();

@@ -13,9 +13,9 @@ vi.mock("../../api/swingTradeApi", () => ({ swingTradeApi: { notes: vi.fn(), cre
 
 const api = vi.mocked(swingTradeApi);
 const notes: NoteDto[] = [
-  { id: 1, date: "2026-10-05", ticker: null, kind: "Pass", text: "No clean pullback." },
-  { id: 2, date: "2026-10-09", ticker: "XLK", kind: "Review", text: "XLK ran away from the band." },
-  { id: 3, date: "2026-10-07", ticker: null, kind: "General", text: "Rates meeting Wednesday." },
+  { id: 1, date: "2026-10-05", ticker: null, kind: "Pass", text: "No clean pullback.", strategy: "A" },
+  { id: 2, date: "2026-10-09", ticker: "XLK", kind: "Review", text: "XLK ran away from the band.", strategy: "A" },
+  { id: 3, date: "2026-10-07", ticker: null, kind: "General", text: "Rates meeting Wednesday.", strategy: "A" },
 ];
 
 const renderJournal = (persona: Persona = "trader") => renderScreen(<Journal />, { persona });
@@ -152,6 +152,7 @@ describe("notes and pass log", () => {
       date: todayInNewYork(),
       ticker: null,
       kind: "Pass",
+      strategy: "A",
       text: "Nothing in the band.",
     });
     renderJournal("trader");
@@ -179,6 +180,7 @@ describe("notes and pass log", () => {
       id: 10,
       date: todayInNewYork(),
       ticker: "QQQ",
+      strategy: "A",
       kind: "Review",
       text: "Good entry.",
     });
