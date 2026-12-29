@@ -74,7 +74,8 @@ export const Holdings: React.FC = () => {
             />
           </div>
           <p className="text-meta text-content-muted">
-            Values are as of each file&apos;s date, not live prices. Holding periods are informational, not tax advice.
+            Securities use the latest stored daily close, or the file&apos;s value where there is none. Holding periods
+            are informational, not tax advice.
           </p>
           {data.accounts.map((account) => (
             <AccountCard key={account.id} account={account} />

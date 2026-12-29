@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Spydersoft.SwingTrade.Data;
+using Spydersoft.SwingTrade.Contracts.Holdings;
 using Spydersoft.SwingTrade.Data.Entities;
 using Spydersoft.SwingTrade.MarketData;
 using Spydersoft.SwingTrade.Rules;
@@ -16,10 +18,11 @@ public sealed record IngestionSummary(
 
 /// <summary>
 /// Pulls bars for the active instruments plus the benchmark and keeps PriceBar and IndicatorSnapshot current.
+/// Held tickers that are not among those get bars only. Readers see the run summary, so it never names them.
 /// Completed-bar filtering and every indicator come from the Rules library. Idempotent: bars upsert on (Ticker, Date)
 /// and the overlap window lets late exchange corrections overwrite stored rows.
 /// </summary>
-public class IngestionService(
+public partial class IngestionService(
     SwingTradeDbContext db,
     IBarFetcher fetcher,
     IOptions<MarketDataOptions> options,
@@ -30,6 +33,8 @@ public class IngestionService(
     {
         var now = time.GetUtcNow();
         var tickers = await LoadTickersAsync(ct);
+        var heldOnly = (await LoadHeldTickersAsync(ct)).Except(tickers).ToList();
+        var unpriced = 0;
         var primary = fetcher.ProviderChain.Split('>')[0];
 
         var ok = 0;
@@ -37,33 +42,46 @@ public class IngestionService(
         var notes = new List<string>();
         var failures = new List<string>();
 
-        foreach (var ticker in tickers)
+        foreach (var ticker in tickers.Concat(heldOnly))
         {
+            var held = heldOnly.Contains(ticker);
             ct.ThrowIfCancellationRequested();
             try
             {
-                var outcome = await IngestTickerAsync(ticker, now, ct);
+                var outcome = await IngestTickerAsync(ticker, now, !held, ct);
                 ok++;
                 if (outcome.Provider is not null)
                 {
                     providers.Add(outcome.Provider);
-                    if (!string.Equals(outcome.Provider, primary, StringComparison.OrdinalIgnoreCase))
+                    if (!held && !string.Equals(outcome.Provider, primary, StringComparison.OrdinalIgnoreCase))
                         notes.Add($"{ticker} via {outcome.Provider}");
                 }
 
-                if (outcome.Rebackfilled)
+                if (!held && outcome.Rebackfilled)
                     notes.Add($"{ticker} re-backfilled after a restated close (split)");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Refresh failed for {Ticker}", ticker);
-                failures.Add($"{ticker}: {ex.Message}");
+                if (held)
+                {
+                    // Some holdings (mutual funds, plan funds) have no price at the providers; they keep the file's value.
+                    logger.LogWarning(ex, "No price for held ticker {Ticker}", ticker);
+                    unpriced++;
+                }
+                else
+                {
+                    logger.LogError(ex, "Refresh failed for {Ticker}", ticker);
+                    failures.Add($"{ticker}: {ex.Message}");
+                }
             }
             finally
             {
                 db.ChangeTracker.Clear();
             }
         }
+
+        if (unpriced > 0)
+            notes.Add($"{unpriced} held ticker(s) not priced");
 
         return new IngestionSummary(ok, failures.Count, providers.ToList(), notes, failures);
     }
@@ -79,9 +97,29 @@ public class IngestionService(
             .Select(r => r.Ticker).Distinct().ToList();
     }
 
+    /// <summary>Securities in each account's latest upload, where the symbol looks like one a provider could price.</summary>
+    private async Task<List<string>> LoadHeldTickersAsync(CancellationToken ct)
+    {
+        var imports = await db.HoldingsImports.AsNoTracking().Select(i => new { i.Id, i.AccountId, i.ImportedAt }).ToListAsync(ct);
+        var latest = imports.GroupBy(i => i.AccountId)
+            .Select(g => g.OrderByDescending(i => i.ImportedAt).ThenByDescending(i => i.Id).First().Id)
+            .ToList();
+        var tickers = await db.HoldingsImports.AsNoTracking()
+            .Where(i => latest.Contains(i.Id))
+            .SelectMany(i => i.Positions)
+            .Where(p => p.Kind == PositionKind.Security)
+            .Select(p => p.Ticker)
+            .Distinct()
+            .ToListAsync(ct);
+        return tickers.Where(t => Symbol().IsMatch(t)).Order(StringComparer.Ordinal).ToList();
+    }
+
+    [GeneratedRegex(@"^[A-Z][A-Z0-9.\-]{0,15}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Symbol();
+
     private sealed record TickerOutcome(string? Provider, bool Rebackfilled);
 
-    private async Task<TickerOutcome> IngestTickerAsync(string ticker, DateTimeOffset now, CancellationToken ct)
+    private async Task<TickerOutcome> IngestTickerAsync(string ticker, DateTimeOffset now, bool snapshot, CancellationToken ct)
     {
         var opts = options.Value;
         var (today, clock) = BarCompletion.ToNewYork(now);
@@ -113,8 +151,11 @@ public class IngestionService(
 
         await UpsertAsync(ticker, bars, ct);
         await db.SaveChangesAsync(ct);
-        await UpdateSnapshotAsync(ticker, today, clock, ct);
-        await db.SaveChangesAsync(ct);
+        if (snapshot)
+        {
+            await UpdateSnapshotAsync(ticker, today, clock, ct);
+            await db.SaveChangesAsync(ct);
+        }
 
         return new TickerOutcome(bars.Count > 0 ? fetched.Provider : null, rebackfilled);
     }

@@ -2336,6 +2336,8 @@
           "value",
           "costBasis",
           "gain",
+          "priceDate",
+          "atClose",
           "lots"
         ],
         "type": "object",
@@ -2380,6 +2382,13 @@
               "number"
             ],
             "format": "double"
+          },
+          "priceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "atClose": {
+            "type": "boolean"
           },
           "lots": {
             "type": "array",

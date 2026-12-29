@@ -16,17 +16,21 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 
     private sealed record Plan(List<Planned> Accounts, List<string> Warnings);
 
+    private sealed record Close(DateOnly Date, decimal Price);
+
     public async Task<HoldingsDto> GetAsync(CancellationToken ct = default)
     {
         var accounts = await db.HoldingAccounts.AsNoTracking().OrderBy(a => a.Broker).ThenBy(a => a.Name).ToListAsync(ct);
         var result = new List<HoldingAccountDto>();
         var all = new List<PositionDto>();
+        var closes = new Dictionary<string, Close>();
 
         foreach (var account in accounts)
         {
             if (await LatestAsync(account.Id, ct) is not { } import) continue;
 
-            var positions = ToDtos(import);
+            await AddClosesAsync(closes, import, ct);
+            var positions = ToDtos(import, closes);
             all.AddRange(positions);
             result.Add(new HoldingAccountDto(account.Id, account.Broker, account.Name, account.Last4, account.Type,
                 import.Id, import.AsOf, Totals(positions), positions));
@@ -42,7 +46,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 
         var accounts = plan.Value!.Accounts.Select(p =>
         {
-            var positions = ToDtos(p.Import);
+            var positions = ToDtos(p.Import, []);
             var before = p.Previous?.Positions.ToDictionary(x => x.Ticker) ?? [];
             return new AccountPreviewDto(
                 p.Account.Id == 0 ? null : p.Account.Id, p.Account.Broker, p.Account.Name, p.Account.Last4, p.Import.AsOf,
@@ -251,22 +255,44 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         GrantDate = lot.GrantDate
     };
 
-    private List<PositionDto> ToDtos(HoldingsImport import)
+    private async Task AddClosesAsync(Dictionary<string, Close> closes, HoldingsImport import, CancellationToken ct)
+    {
+        foreach (var ticker in import.Positions.Where(p => p.Kind == PositionKind.Security).Select(p => p.Ticker))
+        {
+            if (closes.ContainsKey(ticker)) continue;
+
+            var close = await db.PriceBars.AsNoTracking()
+                .Where(b => b.Ticker == ticker)
+                .OrderByDescending(b => b.Date)
+                .Select(b => new Close(b.Date, b.Close))
+                .FirstOrDefaultAsync(ct);
+            if (close is not null) closes[ticker] = close;
+        }
+    }
+
+    private List<PositionDto> ToDtos(HoldingsImport import, Dictionary<string, Close> closes)
     {
         var today = calendar.TodayNewYork;
-        return import.Positions.OrderByDescending(p => p.FileValue).ThenBy(p => p.Ticker).Select(p =>
+        return import.Positions.Select(p =>
         {
+            // A close older than the file is staler than the file's own value.
+            var close = p.Kind == PositionKind.Security && p.Quantity is not null
+                        && closes.TryGetValue(p.Ticker, out var stored) && stored.Date >= import.AsOf
+                ? stored
+                : null;
+            var total = close is null ? p.FileValue : Math.Round(close.Price * p.Quantity!.Value, 2);
+
             var lots = p.Lots.OrderBy(l => l.Acquired).Select(l =>
             {
-                decimal? value = p.Quantity is > 0 ? Math.Round(p.FileValue * l.Quantity / p.Quantity.Value, 2) : null;
+                decimal? value = p.Quantity is > 0 ? Math.Round(total * l.Quantity / p.Quantity.Value, 2) : null;
                 return new LotDto(l.Acquired, l.Quantity, l.CostBasis, l.Origin, l.GrantDate,
                     l.Acquired.AddYears(1) < today ? HoldingTerm.Long : HoldingTerm.Short,
                     value, value - l.CostBasis);
             }).ToList();
 
-            return new PositionDto(p.Ticker, p.Description, p.Kind, p.Quantity, p.FilePrice, p.FileValue,
-                p.CostBasis, p.FileValue - p.CostBasis, lots);
-        }).ToList();
+            return new PositionDto(p.Ticker, p.Description, p.Kind, p.Quantity, close?.Price ?? p.FilePrice, total,
+                p.CostBasis, total - p.CostBasis, close?.Date ?? import.AsOf, close is not null, lots);
+        }).OrderByDescending(p => p.Value).ThenBy(p => p.Ticker).ToList();
     }
 
     private static HoldingsTotals Totals(List<PositionDto> positions)

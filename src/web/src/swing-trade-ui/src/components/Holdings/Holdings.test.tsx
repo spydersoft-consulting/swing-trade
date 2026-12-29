@@ -42,6 +42,8 @@ const holdings: HoldingsDto = {
           value: 300,
           costBasis: 150,
           gain: 150,
+          priceDate: "2026-10-12",
+          atClose: true,
           lots: [
             {
               acquired: "2025-01-15",
@@ -64,6 +66,8 @@ const holdings: HoldingsDto = {
           value: 500,
           costBasis: null,
           gain: null,
+          priceDate: "2020-01-02",
+          atClose: false,
           lots: [],
         },
       ],
@@ -105,6 +109,7 @@ describe("Holdings", () => {
     const region = await account();
     expect(screen.getByTestId("holdings-value")).toHaveTextContent("$800.00");
     expect(region).toHaveTextContent("Out of date");
+    expect(region).toHaveTextContent("close Oct 12, 2026");
     expect(screen.queryByRole("table", { name: "AAA tax lots" })).not.toBeInTheDocument();
 
     await user.click(within(region).getByRole("button", { name: "AAA lots" }));

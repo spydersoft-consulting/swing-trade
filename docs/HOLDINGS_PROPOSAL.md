@@ -86,8 +86,10 @@ Checked against two real downloads. Each covers one symbol in one account.
 
 ## Valuation
 
-- A position is valued at the latest stored close times quantity.
+- A position is valued at the latest stored close times quantity, if that close is not older than the file.
+- A split after the file's date makes the value wrong until the next upload.
 - The daily refresh also prices held tickers. Today it loads only active and benchmark instruments, so it needs a second ticker list.
+- Refresh logs, which the Reader role can see, count held tickers that fail but never name them.
 - A ticker the data providers cannot price (some mutual funds and 401k funds) uses the file's value and is marked with its date.
 - Every figure shows its as-of date. Quantities older than 45 days are flagged.
 - Gain or loss appears only where the file gives a cost basis, and totals say how many positions lack one.

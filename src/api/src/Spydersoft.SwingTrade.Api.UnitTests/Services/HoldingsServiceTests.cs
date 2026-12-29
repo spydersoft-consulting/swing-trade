@@ -5,6 +5,7 @@ using Spydersoft.SwingTrade.Api.Services;
 using Spydersoft.SwingTrade.Api.Services.Holdings;
 using Spydersoft.SwingTrade.Api.UnitTests.Support;
 using Spydersoft.SwingTrade.Contracts.Holdings;
+using Spydersoft.SwingTrade.Data.Entities;
 
 namespace Spydersoft.SwingTrade.Api.UnitTests.Services;
 
@@ -252,6 +253,26 @@ public class HoldingsServiceTests
             Assert.That(_ctx.Db.HoldingAccounts.Count(), Is.Zero);
         });
         Assert.That((await _holdings.DeleteImportAsync(first)).Kind, Is.EqualTo(ResultKind.NotFound));
+    }
+
+    [TestCase(9, true, 450, 30)]
+    [TestCase(8, false, 300, 20)]
+    public async Task Positions_UseTheLatestClose_UnlessItIsOlderThanTheFile(int day, bool atClose, int value, int price)
+    {
+        await ImportAsync(Positions(), Lots("AAA", "1111", "10", "5"));
+        _ctx.Db.PriceBars.Add(new PriceBar { Ticker = "AAA", Date = new DateOnly(2026, 10, day), Close = 30m });
+        _ctx.Db.PriceBars.Add(new PriceBar { Ticker = "AAA", Date = new DateOnly(2026, 10, 1), Close = 1m });
+        await _ctx.Db.SaveChangesAsync();
+
+        var alpha = (await _holdings.GetAsync()).Accounts.Single().Positions.Single(p => p.Ticker == "AAA");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((alpha.AtClose, alpha.Value, alpha.Price), Is.EqualTo((atClose, (decimal)value, (decimal?)price)));
+            Assert.That(alpha.PriceDate, Is.EqualTo(new DateOnly(2026, 10, 9)));
+            Assert.That(alpha.Gain, Is.EqualTo(value - 150m));
+            Assert.That(alpha.Lots.Sum(l => l.Value), Is.EqualTo((decimal)value));
+        });
     }
 
     [Test]

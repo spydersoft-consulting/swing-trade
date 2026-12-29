@@ -53,7 +53,14 @@ export const PositionsTable: React.FC<{ account: string; positions: PositionDto[
                     )}
                   </th>
                   <td className={number}>{formatQuantity(p.quantity)}</td>
-                  <td className={number}>{p.kind === "Cash" ? "" : formatMoney(p.price)}</td>
+                  <td className={number}>
+                    {p.kind === "Cash" ? "" : formatMoney(p.price)}
+                    {p.kind !== "Cash" && (
+                      <span className="block text-meta text-content-muted">
+                        {p.atClose ? "close" : "from file"} {formatDate(p.priceDate)}
+                      </span>
+                    )}
+                  </td>
                   <td className={number}>{formatMoney(p.value)}</td>
                   <td className={number}>{p.kind === "Cash" ? "" : formatMoney(p.costBasis)}</td>
                   <td className={`${number} ${pnlClass(p.gain)}`}>{p.kind === "Cash" ? "" : formatMoney(p.gain)}</td>

@@ -50,7 +50,7 @@ export const AccountCard: React.FC<{ account: HoldingAccountDto }> = ({ account 
         </button>
         <span className="text-meta text-content-muted">
           {BROKER_LABELS[account.broker]} &middot; {TYPE_LABELS[account.type]}
-          {account.last4 && <> &middot; ending {account.last4}</>} &middot; as of {formatDate(account.asOf)}
+          {account.last4 && <> &middot; ending {account.last4}</>} &middot; quantities as of {formatDate(account.asOf)}
         </span>
         {ageInDays(account.asOf) > STALE_DAYS && <Pill tone="warn">Out of date</Pill>}
         <div className="flex items-center gap-1 ml-auto">

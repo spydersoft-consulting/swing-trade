@@ -236,6 +236,8 @@ export type PositionDto = {
   value: number;
   costBasis: null | number;
   gain: null | number;
+  priceDate: string;
+  atClose: boolean;
   lots: Array<LotDto>;
 };
 

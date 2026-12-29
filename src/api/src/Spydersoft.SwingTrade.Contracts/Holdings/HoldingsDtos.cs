@@ -38,9 +38,10 @@ public sealed record LotDto(
     DateOnly Acquired, decimal Quantity, decimal? CostBasis, LotOrigin Origin, DateOnly? GrantDate,
     HoldingTerm Term, decimal? Value, decimal? Gain);
 
+/// <summary><see cref="AtClose"/>: price and value come from the stored close of <see cref="PriceDate"/>, not the file.</summary>
 public sealed record PositionDto(
     string Ticker, string Description, PositionKind Kind, decimal? Quantity, decimal? Price, decimal Value,
-    decimal? CostBasis, decimal? Gain, List<LotDto> Lots);
+    decimal? CostBasis, decimal? Gain, DateOnly PriceDate, bool AtClose, List<LotDto> Lots);
 
 /// <summary>Gain and cost basis cover only the securities that have a cost basis.</summary>
 public sealed record HoldingsTotals(decimal Value, decimal CostBasis, decimal Gain, int PositionsWithoutCostBasis);
