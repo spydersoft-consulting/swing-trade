@@ -17,10 +17,71 @@ namespace Spydersoft.SwingTrade.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.HoldingAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Broker")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Last4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("HoldingAccounts");
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.HoldingsImport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("AsOf")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("HoldingsImports");
+                });
 
             modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.IndicatorSnapshot", b =>
                 {
@@ -123,6 +184,43 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                     b.ToTable("JournalNotes");
                 });
 
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Lot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Acquired")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("CostBasis")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateOnly?>("GrantDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("PositionId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PositionId");
+
+                    b.ToTable("Lot");
+                });
+
             modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.McpCallLog", b =>
                 {
                     b.Property<int>("Id")
@@ -160,6 +258,55 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                     b.HasIndex("At");
 
                     b.ToTable("McpCallLogs");
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Position", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CostBasis")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("FilePrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("FileValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("ImportId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)");
+
+                    b.Property<string>("Ticker")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportId");
+
+                    b.ToTable("Position");
                 });
 
             modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.PriceBar", b =>
@@ -361,6 +508,48 @@ namespace Spydersoft.SwingTrade.Data.Migrations
                     b.HasIndex("Ticker");
 
                     b.ToTable("Trades");
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.HoldingsImport", b =>
+                {
+                    b.HasOne("Spydersoft.SwingTrade.Data.Entities.HoldingAccount", null)
+                        .WithMany("Imports")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Lot", b =>
+                {
+                    b.HasOne("Spydersoft.SwingTrade.Data.Entities.Position", null)
+                        .WithMany("Lots")
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Position", b =>
+                {
+                    b.HasOne("Spydersoft.SwingTrade.Data.Entities.HoldingsImport", null)
+                        .WithMany("Positions")
+                        .HasForeignKey("ImportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.HoldingAccount", b =>
+                {
+                    b.Navigation("Imports");
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.HoldingsImport", b =>
+                {
+                    b.Navigation("Positions");
+                });
+
+            modelBuilder.Entity("Spydersoft.SwingTrade.Data.Entities.Position", b =>
+                {
+                    b.Navigation("Lots");
                 });
 #pragma warning restore 612, 618
         }

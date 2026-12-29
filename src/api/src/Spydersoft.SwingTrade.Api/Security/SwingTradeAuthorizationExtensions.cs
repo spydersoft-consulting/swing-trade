@@ -11,7 +11,7 @@ public static class SwingTradeAuthorizationExtensions
     /// <summary>
     /// Registers the Read, Write, Admin and Mcp policies. Each requires an authenticated user, the swingtrade audience,
     /// a sub claim, and a role. Admin satisfies Write, Write satisfies Read. Mcp is independent of the REST roles.
-    /// Every policy but Read also requires the full <c>swingtrade</c> scope, so a <c>swingtrade.read</c> token cannot write.
+    /// Every policy but Read and Holdings also requires the full <c>swingtrade</c> scope, so a <c>swingtrade.read</c> token cannot write.
     /// McpOwner is Mcp plus the configured owner subject; it guards the /mcp route and fails closed with no owner configured.
     /// The Mcp policies also accept <c>Mcp:PublicUrl</c> as the audience (the RFC 8707 resource Claude requests); the REST policies do not.
     /// </summary>
@@ -29,6 +29,7 @@ public static class SwingTradeAuthorizationExtensions
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, LoggingAuthorizationResultHandler>();
         return services.AddAuthorizationBuilder()
             .AddPolicy(SwingTradeAuth.Policies.Read, p => Build(p, SwingTradeAuth.Roles.Reader, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
+            .AddPolicy(SwingTradeAuth.Policies.Holdings, p => Build(p, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
             .AddPolicy(SwingTradeAuth.Policies.Write, p => BuildFull(p, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
             .AddPolicy(SwingTradeAuth.Policies.Admin, p => BuildFull(p, SwingTradeAuth.Roles.Admin))
             .AddPolicy(SwingTradeAuth.Policies.Mcp, p => BuildFull(p, mcpAudience: true, SwingTradeAuth.Roles.Mcp))

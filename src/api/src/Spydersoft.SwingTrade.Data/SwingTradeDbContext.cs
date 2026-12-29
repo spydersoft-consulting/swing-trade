@@ -14,6 +14,8 @@ public class SwingTradeDbContext(DbContextOptions<SwingTradeDbContext> options) 
     public DbSet<JournalNote> JournalNotes => Set<JournalNote>();
     public DbSet<RefreshRun> RefreshRuns => Set<RefreshRun>();
     public DbSet<McpCallLog> McpCallLogs => Set<McpCallLog>();
+    public DbSet<HoldingAccount> HoldingAccounts => Set<HoldingAccount>();
+    public DbSet<HoldingsImport> HoldingsImports => Set<HoldingsImport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -25,5 +27,10 @@ public class SwingTradeDbContext(DbContextOptions<SwingTradeDbContext> options) 
         modelBuilder.ApplyConfiguration(new JournalNoteConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshRunConfiguration());
         modelBuilder.ApplyConfiguration(new McpCallLogConfiguration());
+        var holdings = new HoldingsConfiguration();
+        modelBuilder.ApplyConfiguration<HoldingAccount>(holdings);
+        modelBuilder.ApplyConfiguration<HoldingsImport>(holdings);
+        modelBuilder.ApplyConfiguration<Position>(holdings);
+        modelBuilder.ApplyConfiguration<Lot>(holdings);
     }
 }

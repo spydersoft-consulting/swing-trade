@@ -130,4 +130,3 @@ A **Holdings** page: total value and gain, one section per account, positions th
 - Whether you have other Fidelity account types to include. The sample had one account.
 - Whether you hold anything at E\*TRADE outside the stock plan. The file above covers only the plan, so that would need a second download.
 - Whether any account is a 401k or holds funds without a ticker.
-- Whether the Reader role should see holdings.

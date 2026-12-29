@@ -19,6 +19,8 @@ const PLAN_TABLE = [
   "GET /api/v1/refresh/runs", "POST /api/v1/refresh", "GET /api/v1/refresh/runs/{id}",
   "GET /api/v1/export/trades.csv",
   "GET /api/v1/mcp/info", "GET /api/v1/mcp/calls", "GET /api/v1/auth/info",
+  "GET /api/v1/holdings", "POST /api/v1/holdings/imports/preview", "POST /api/v1/holdings/imports",
+  "DELETE /api/v1/holdings/imports/{id}", "PUT /api/v1/holdings/accounts/{id}",
 ];
 
 interface OpenApiDoc {
