@@ -53,6 +53,12 @@ stages:
 
       buildProject: Spydersoft.SwingTrade.slnx
 
+      # The template restores every *.csproj. The plugin projects only restore through homelens/build.ps1, which the
+      # homelens_plugin stage runs.
+      prebuildSteps:
+        - bash: rm -rf "$(Build.SourcesDirectory)/homelens"
+          displayName: Leave the HomeLens plugin to its own stage
+
       publishProjects:
         - name: api
           project: src/api/src/Spydersoft.SwingTrade.Api/Spydersoft.SwingTrade.Api.csproj
