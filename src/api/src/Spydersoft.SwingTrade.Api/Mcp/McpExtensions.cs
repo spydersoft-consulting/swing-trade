@@ -59,6 +59,9 @@ public static class McpExtensions
         if (options.EnableWatchlistManagement)
             builder.WithTools<WatchlistManagementTools>();
 
+        if (options.EnableHoldings)
+            builder.WithTools<HoldingsTools>();
+
         services.AddRateLimiter(rl =>
         {
             rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
