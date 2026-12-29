@@ -6,7 +6,7 @@ Status: proposed, not built.
 
 Show what you currently own in Fidelity and E\*TRADE, what it is worth and how it has done. Swing Trade today covers only planned and journaled trades.
 
-The first version imports the brokers' CSV downloads. Direct connectors can come later.
+The first version imports the brokers' downloaded files. Direct connectors can come later.
 
 ## Scope change
 
@@ -23,8 +23,8 @@ The [build plan](BUILD_PLAN.md) puts brokerage credentials, the E\*TRADE API and
 
 | Entity | Fields |
 |---|---|
-| `Account` | broker, name you choose, last 4 digits of the account number, type (taxable, IRA, Roth, 401k, other) |
-| `HoldingsImport` | account, as-of date, imported at, source (`fidelity-csv`, `etrade-csv`), row count |
+| `Account` | broker, name you choose, last 4 digits of the account number (optional), type (taxable, IRA, Roth, 401k, stock plan, other) |
+| `HoldingsImport` | account, as-of date, imported at, source (`fidelity-csv`, `etrade-stock-plan-xlsx`), row count |
 | `Position` | import, ticker, description, quantity (decimal), cost basis (optional), file price, file value, kind (security or cash) |
 | `Lot` | position, date acquired, quantity, cost basis (optional), origin (vest, ESPP, purchase, dividend reinvestment, unknown) |
 
@@ -47,9 +47,20 @@ The [build plan](BUILD_PLAN.md) puts brokerage credentials, the E\*TRADE API and
 2. The app recognises the broker from its headers and shows a preview: accounts found, positions, totals, changes since the last import, and any rows it skipped with the reason.
 3. You confirm. Each account in the file gets a new import. Accounts not in the file are untouched.
 
-The as-of date comes from the file when it has one; otherwise you enter it.
+The as-of date and the account come from the file when it has them; otherwise you choose them on upload.
 
 A file that does not match a known layout is rejected, not guessed at.
+
+## E\*TRADE stock plan file
+
+Checked against a real "By Status, expanded" download. It is XLSX, not CSV.
+
+- Two sheets, `Sellable` and `Unvested`. Only `Sellable` is read.
+- One row per lot, plus an `Overall Total` row. There are no position rows; positions are summed from lots.
+- Used columns: `Symbol`, `Plan Type`, `Date Acquired`, `Sellable Qty.`, `Est. Cost Basis (per share):`, `Est. Market Value`, `Tax Status`.
+- Some header names appear twice, so columns are matched by name and the first match is used.
+- It has no account number and no as-of date.
+- The lot values must add to the total row, or the upload is rejected.
 
 ## Valuation
 
@@ -94,6 +105,7 @@ A **Holdings** page: total value and gain, one section per account, positions th
 
 ## Needed from you
 
-- One download from each broker that shows lot detail (for stock plan shares, the expanded holdings export), to build the parsers from. I have not confirmed either broker's layout, or that both offer lots as a file (it may be XLSX, not CSV). Replace the account numbers, quantities and amounts with made-up values, keep the headers, footer text and row types, and do not commit the originals.
+- A Fidelity download that shows lot detail. I have not confirmed its layout, or that Fidelity offers lots as a file.
+- Whether you hold anything at E\*TRADE outside the stock plan. The file above covers only the plan, so that would need a second download.
 - Whether any account is a 401k or holds funds without a ticker.
 - Whether the Reader role should see holdings.
