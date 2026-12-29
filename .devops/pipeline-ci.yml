@@ -14,6 +14,12 @@ resources:
       type: github
       endpoint: spydersoft-gh
       name: spydersoft-consulting/swing-trade-helm-config
+    # Source of the plugin contract and widget SDK for homelens/build.ps1, until they are published.
+    - repository: homelens
+      type: github
+      endpoint: spydersoft-gh
+      name: spydersoft-consulting/homelens
+      ref: refs/heads/main
 
 trigger:
   tags:
@@ -182,3 +188,41 @@ stages:
           workingDirectory: src/web/tests/web-integration
           installCommand: "corepack enable && yarn install --immutable"
           # The web suite drives a real browser (Chromium) through the mock OIDC sign-in.
+
+  # The HomeLens plugin (homelens/): tested and packaged on every run; the nupkg is pushed only from main and tags, after
+  # the Playwright suites, since it needs the API they cover.
+  - stage: homelens_plugin
+    displayName: HomeLens plugin
+    dependsOn:
+      - integration_tests
+    jobs:
+      - job: package
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            path: s/swing-trade
+          - checkout: homelens
+            path: s/homelens
+          - task: UseDotNet@2
+            inputs:
+              version: "10.0.x"
+          - task: NodeTool@0
+            inputs:
+              versionSpec: "24.x"
+          - pwsh: ./swing-trade/homelens/build.ps1 -HomeLensRepo "$(Pipeline.Workspace)/s/homelens" -Version "$(Build.BuildNumber)"
+            workingDirectory: $(Pipeline.Workspace)/s
+            displayName: Test and package
+          - publish: $(Pipeline.Workspace)/s/swing-trade/artifacts
+            artifact: homelens-plugin
+          # SpydersoftGithub's token needs write:packages.
+          - task: NuGetAuthenticate@1
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+            inputs:
+              nuGetServiceConnections: SpydersoftGithub
+          - pwsh: >
+              dotnet nuget push "$(Pipeline.Workspace)/s/swing-trade/artifacts/*.nupkg"
+              --source https://nuget.pkg.github.com/spydersoft-consulting/index.json
+              --api-key az --skip-duplicate
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
+            displayName: Push to GitHub Packages

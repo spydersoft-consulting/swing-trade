@@ -1,13 +1,15 @@
 #requires -Version 7
 <#
 .SYNOPSIS
-    Tests and builds the HomeLens plugin and writes ../artifacts/swing-trade-homelens.zip.
+    Tests and builds the HomeLens plugin and writes a zip and a nupkg to ../artifacts.
 .DESCRIPTION
     Until the HomeLens packages are published, the plugin contract is packed and the widget SDK copied from a HomeLens
     clone into git-ignored folders here. The clone is only read.
 #>
 param(
     [string]$HomeLensRepo = $env:HOMELENS_REPO,
+    # The nupkg's version, which HomeLens shows in place of plugin.json's.
+    [string]$Version,
     [switch]$SkipTests
 )
 
@@ -38,8 +40,8 @@ $contract = 'Spydersoft.HomeLens.Plugins.Abstractions'
 Copy-Item "$HomeLensRepo/src/$contract" "$source/src" -Recurse
 Remove-Item "$source/src/$contract/bin", "$source/src/$contract/obj" -Recurse -Force -ErrorAction SilentlyContinue
 # A new version per build, so NuGet's cache never serves an older contract.
-$version = "0.0.0-local.$(Get-Date -Format yyyyMMddHHmmss)"
-Set-Content "$packages/version.props" "<Project><PropertyGroup><HomeLensAbstractionsVersion>$version</HomeLensAbstractionsVersion></PropertyGroup></Project>"
+$contractVersion = "0.0.0-local.$(Get-Date -Format yyyyMMddHHmmss)"
+Set-Content "$packages/version.props" "<Project><PropertyGroup><HomeLensAbstractionsVersion>$contractVersion</HomeLensAbstractionsVersion></PropertyGroup></Project>"
 
 # The widget SDK, as source.
 $sdk = Join-Path $PSScriptRoot 'web/.sdk'
@@ -49,7 +51,7 @@ Copy-Item "$HomeLensRepo/web/sdk/src" $sdk -Recurse
 
 Push-Location $PSScriptRoot
 try {
-    dotnet pack "$source/src/$contract" -c Release -p:Version=$version -o "$packages/feed"
+    dotnet pack "$source/src/$contract" -c Release -p:Version=$contractVersion -o "$packages/feed"
     if (-not $SkipTests) {
         dotnet test --project tests
     }
@@ -76,5 +78,9 @@ try {
     if (Test-Path $zip) { Remove-Item $zip }
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
     Write-Host "Built $zip"
+
+    if (-not $Version) { $Version = (Get-Content plugin.json -Raw | ConvertFrom-Json).version }
+    Remove-Item (Join-Path $artifacts 'Spydersoft.SwingTrade.HomeLens.*.nupkg')
+    dotnet pack package -c Release -p:Version=$Version -o $artifacts
 }
 finally { Pop-Location }

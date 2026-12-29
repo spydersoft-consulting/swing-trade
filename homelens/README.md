@@ -14,7 +14,7 @@ Prices are Swing Trade's **end-of-day closes**, not live quotes. Shares, positio
 Needs a HomeLens with the **OpenID Connect sign-in** connection type, and a Swing Trade API that knows the `swingtrade.read` scope.
 
 1. Create the scope and client on the identity server: [read-only scope and the HomeLens client](../docs/IDENTITY_SETUP.md#read-only-scope-and-the-homelens-client).
-2. In HomeLens, upload the zip on **Plugins** and restart.
+2. In HomeLens, on **Plugins**, install `Spydersoft.SwingTrade.HomeLens` from the feed `https://nuget.pkg.github.com/spydersoft-consulting/index.json`, or upload the zip or nupkg; then restart.
 3. On **Connections**, add an **OpenID Connect sign-in** connection, save, and click **Connect account**.
 
 | Field | Value |
@@ -33,8 +33,10 @@ Needs a HomeLens with the **OpenID Connect sign-in** connection type, and a Swin
 ./build.ps1
 ```
 
-This runs the tests and writes `../artifacts/swing-trade-homelens.zip`. It needs PowerShell 7, a .NET 10 or later SDK, Node with corepack, and a clone of HomeLens beside this repository (or `-HomeLensRepo`).
+This runs the tests and writes `swing-trade-homelens.zip` and a `.nupkg` to `../artifacts/`. It needs PowerShell 7, a .NET 10 or later SDK, Node with corepack, and a clone of HomeLens beside this repository (or `-HomeLensRepo`).
 
-The clone is there because `Spydersoft.HomeLens.Plugins.Abstractions` and `@spydersoft/homelens-sdk` are not published yet. Once they are: remove the packing and copying in `build.ps1` and the local feed in `nuget.config`, set both versions, and CI can build the zip.
+The clone is there because `Spydersoft.HomeLens.Plugins.Abstractions` and `@spydersoft/homelens-sdk` are not published yet. Once they are: remove the packing and copying in `build.ps1` and the local feed in `nuget.config`, set both versions, and drop the HomeLens checkout from the pipeline.
+
+The `homelens_plugin` stage of `.devops/pipeline-ci.yml` runs the same script and, from `main` and tags, pushes the nupkg to GitHub Packages with the build's version.
 
 To work on the widgets alone, run `build.ps1` once, then `corepack yarn dev` in `web/`; the harness draws them with made-up trades.
