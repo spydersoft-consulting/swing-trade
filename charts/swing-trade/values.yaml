@@ -167,6 +167,28 @@ route:
           - identifier: api
             port: 80
 
+  # Read-only REST access for bearer-token clients outside the cluster, such as the HomeLens plugin, on a third DEDICATED
+  # hostname (swingtrade-api.<environment_hostname>). GET under /api/v1 only, straight to the api Service. OFF by default:
+  # enable it together with hostnames, since a route without any answers for every host on the Gateway. A client inside the
+  # cluster needs no route; it uses the api Service.
+  api-rest:
+    enabled: false
+    kind: HTTPRoute
+    parentRefs:
+      - name: main
+        namespace: envoy-gateway-system
+        group: gateway.networking.k8s.io
+        kind: Gateway
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /api/v1
+            method: GET
+        backendRefs:
+          - identifier: api
+            port: 80
+
 # Optional source allowlist on the MCP route. OFF by default (DECISIONS #119): leave it off until the Claude connector works,
 # so a failed first connection is not an address problem. Then set enabled: true with Anthropic's outbound range
 # (160.79.104.0/21: claude.ai, Desktop, mobile) plus your own public address as a /32 for Claude Code on your machine.

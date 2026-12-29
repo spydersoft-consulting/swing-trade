@@ -19,13 +19,13 @@ Needs a HomeLens with the **OpenID Connect sign-in** connection type, and a Swin
 
 | Field | Value |
 | --- | --- |
-| Address | Where the **API itself** answers `/api/v1`, such as its in-cluster service `http://<release>-api.<namespace>` |
+| Address | In the same cluster, the API's service: `http://<release>-api.<namespace>`. Outside it, `https://swingtrade-api.mattgerega.com` |
 | Authority | `https://auth.mattgerega.com` |
 | Client ID, secret | Of the client from step 1 |
 
 4. In the plugin's settings, choose the connection.
 
-> Not the UI host: its `/api/v1` goes through the BFF, which wants its own session cookie, and the MCP host routes only `/mcp`. A HomeLens outside the cluster has no address to use until the chart routes the API.
+> Not the UI host: its `/api/v1` goes through the BFF, which wants its own session cookie. The `swingtrade-api` host exists only with the chart's [`api-rest` route](../charts/swing-trade/README.md) enabled; it allows `GET` only.
 
 ## Build
 
