@@ -5,7 +5,7 @@
   "contractVersion": 1,
   "assembly": "server/Spydersoft.SwingTrade.HomeLens.dll",
   "widgets": [
-    { "id": "trades", "expose": "trades" },
-    { "id": "trade-chart", "expose": "chart" }
+    { "id": "trades", "name": "Trades", "expose": "trades" },
+    { "id": "trade-chart", "name": "Trade chart", "expose": "chart" }
   ]
 }
