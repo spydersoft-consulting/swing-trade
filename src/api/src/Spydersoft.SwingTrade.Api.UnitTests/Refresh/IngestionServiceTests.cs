@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Spydersoft.SwingTrade.Contracts.Holdings;
+using Spydersoft.SwingTrade.Rules;
 using Spydersoft.SwingTrade.Data.Entities;
 using Spydersoft.SwingTrade.Api.Refresh;
 using Spydersoft.SwingTrade.Api.UnitTests.Support;
@@ -71,6 +72,23 @@ public class IngestionServiceTests
             Assert.That(await f.Db.PriceBars.CountAsync(b => b.Ticker == "IWM"), Is.GreaterThan(0));
             Assert.That(await f.Db.PriceBars.CountAsync(b => b.Ticker == "QQQ"), Is.EqualTo(0));
         });
+    }
+
+    [TestCase(TradeStatus.Open, true)]
+    [TestCase(TradeStatus.Planned, true)]
+    [TestCase(TradeStatus.Closed, false)]
+    [TestCase(TradeStatus.Cancelled, false)]
+    public async Task ADeactivatedTicker_IsPriced_OnlyWhileATradeIsOpenOrPlanned(TradeStatus status, bool priced)
+    {
+        using var f = new RefreshFixture();
+        await f.AddInstrumentsAsync("SPY", "AAA");
+        (await f.Db.Instruments.SingleAsync(i => i.Ticker == "AAA")).Active = false;
+        f.Db.Trades.Add(new Trade { Ticker = "AAA", Status = status });
+        await f.Db.SaveChangesAsync();
+
+        await f.Refresh.RunAsync("test");
+
+        Assert.That(await f.Db.PriceBars.AnyAsync(b => b.Ticker == "AAA"), Is.EqualTo(priced));
     }
 
     private static readonly string[] PricedTickers = ["SPY", "AAA"];

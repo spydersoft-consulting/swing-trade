@@ -86,11 +86,12 @@ public partial class IngestionService(
             notes.Add($"{ticker} re-backfilled after a restated close (split)");
     }
 
-    /// <summary>Active instruments plus the benchmark (always refreshed, even if deactivated), benchmark first.</summary>
+    /// <summary>Active instruments, plus the benchmark and any with an open or planned trade even if deactivated; benchmark first.</summary>
     public async Task<List<string>> LoadTickersAsync(CancellationToken ct = default)
     {
         var rows = await db.Instruments.AsNoTracking()
-            .Where(i => i.Active || i.IsBenchmark)
+            .Where(i => i.Active || i.IsBenchmark
+                || db.Trades.Any(t => t.Ticker == i.Ticker && (t.Status == TradeStatus.Open || t.Status == TradeStatus.Planned)))
             .Select(i => new { i.Ticker, i.IsBenchmark })
             .ToListAsync(ct);
         return rows.OrderByDescending(r => r.IsBenchmark).ThenBy(r => r.Ticker, StringComparer.Ordinal)
