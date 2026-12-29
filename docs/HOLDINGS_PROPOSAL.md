@@ -24,7 +24,7 @@ The [build plan](BUILD_PLAN.md) puts brokerage credentials, the E\*TRADE API and
 | Entity | Fields |
 |---|---|
 | `Account` | broker, name you choose, last 4 digits of the account number (optional), type (taxable, IRA, Roth, 401k, stock plan, other) |
-| `HoldingsImport` | account, as-of date, imported at, source (`fidelity-csv`, `etrade-stock-plan-xlsx`), row count |
+| `HoldingsImport` | account, as-of date, imported at, source (`fidelity-positions-csv`, `fidelity-lots-csv`, `etrade-stock-plan-xlsx`), row count |
 | `Position` | import, ticker, description, quantity (decimal), cost basis (optional), file price, file value, kind (security or cash) |
 | `Lot` | position, date acquired, quantity, cost basis (optional), origin (vest, ESPP, purchase, dividend reinvestment, unknown) |
 
@@ -68,10 +68,21 @@ Checked against a real "Portfolio Positions" CSV.
 
 - UTF-8 with a BOM. One header row, one row per account and symbol, a blank line, then a disclaimer footer.
 - Used columns: `Account number`, `Account name`, `Symbol`, `Description`, `Quantity`, `Last price`, `Current value`, `Cost basis total`, `Average cost basis`.
-- It has no lots, so Fidelity holdings are positions only.
+- It has no lots; those come from the tax lot files below.
 - A money market row has a symbol ending in `**` and only a current value. It is stored as cash.
 - The as-of date is in the footer line `Date downloaded`.
 - The `Type` column is not the kind of security and is ignored.
+
+## Fidelity tax lot files
+
+Checked against two real downloads. Each covers one symbol in one account.
+
+- Line 1 is the symbol and name, line 2 the account number and name, then a blank line, the header, one row per lot and the disclaimer footer. There is no total row.
+- Used columns: `Acquired`, `Term`, `Current value`, `Quantity`, `Average cost basis`, `Cost basis total`, `Share source`, `Grant date`.
+- `Share source` gives the lot's origin.
+- They are optional. A lot file attaches to the position with the same account and symbol, and several files can be uploaded at once with the positions file.
+- A position shows its lots only if their quantities add up to it. Otherwise the preview says they do not match and the lots are not imported.
+- A newer positions file without a lot file keeps the earlier lots only if the quantity is unchanged.
 
 ## Valuation
 
@@ -116,7 +127,6 @@ A **Holdings** page: total value and gain, one section per account, positions th
 
 ## Needed from you
 
-- Whether positions without lots are enough for Fidelity.
 - Whether you have other Fidelity account types to include. The sample had one account.
 - Whether you hold anything at E\*TRADE outside the stock plan. The file above covers only the plan, so that would need a second download.
 - Whether any account is a 401k or holds funds without a ticker.
