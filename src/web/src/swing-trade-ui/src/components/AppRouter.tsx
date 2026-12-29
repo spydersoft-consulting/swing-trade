@@ -8,6 +8,7 @@ import { Watchlist } from "./Watchlist/Watchlist";
 import { Trades } from "./Trades/Trades";
 import { Sizer } from "./Sizer/Sizer";
 import { Dashboard } from "./Dashboard/Dashboard";
+import { Holdings } from "./Holdings/Holdings";
 import { Journal } from "./Journal/Journal";
 import { Settings } from "./Settings/Settings";
 import { AccessNotGranted } from "./AccessNotGranted/AccessNotGranted";
@@ -54,6 +55,7 @@ export const AppRouter: React.FC = () => {
               <Route path="/watchlist" element={<Watchlist />} />
               <Route path="/trades" element={<Trades />} />
               <Route path="/sizer" element={<Sizer />} />
+              <Route path="/holdings" element={<Holdings />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/journal" element={<Journal />} />
               <Route path="/settings" element={<Settings />} />

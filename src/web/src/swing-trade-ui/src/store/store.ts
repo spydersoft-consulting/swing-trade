@@ -1,5 +1,6 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { dashboardSliceReducer } from "./slices/dashboardSlice";
+import { holdingsSliceReducer } from "./slices/holdingsSlice";
 import { notesSliceReducer } from "./slices/notesSlice";
 import { settingsSliceReducer } from "./slices/settingsSlice";
 import { tradesSliceReducer } from "./slices/tradesSlice";
@@ -11,6 +12,7 @@ export const rootReducer = combineReducers({
   dashboard: dashboardSliceReducer,
   notes: notesSliceReducer,
   settings: settingsSliceReducer,
+  holdings: holdingsSliceReducer,
 });
 
 // Defined from rootReducer (not store.getState) to avoid a circular type reference.

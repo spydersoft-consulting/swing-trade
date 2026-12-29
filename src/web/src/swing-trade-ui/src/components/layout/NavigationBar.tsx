@@ -54,9 +54,9 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({ brand = "Swing Tra
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
   const pageTitle = usePageTitle();
-  const { access } = useAuth();
+  const { access, canWrite } = useAuth();
   // Without a role there is nothing to navigate to: the app shows only the "Access not granted" page.
-  const showNav = access === "granted";
+  const items = access === "granted" ? NAV_ITEMS.filter((i) => canWrite || !i.requiresWrite) : [];
 
   return (
     <>
@@ -77,13 +77,12 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({ brand = "Swing Tra
           </button>
         </div>
         <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1" aria-label="Screens">
-          {showNav &&
-            NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} className={({ isActive }) => navLinkClass(isActive)}>
-                <FontAwesomeIcon icon={item.icon} className="shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+          {items.map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => navLinkClass(isActive)}>
+              <FontAwesomeIcon icon={item.icon} className="shrink-0" aria-hidden="true" />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
         <div className="border-t border-white/5 px-2 py-3 space-y-1">
           <AccountSection dark />
@@ -106,23 +105,22 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({ brand = "Swing Tra
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} position="left" width="18rem" header={brand}>
         <nav className="space-y-1" aria-label="Screens (menu)">
-          {showNav &&
-            NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setDrawerOpen(false)}
-                className={({ isActive }) =>
-                  [
-                    "flex items-center gap-3 px-3 min-h-[48px] rounded-lg text-base font-medium no-underline",
-                    isActive ? "bg-brand text-brand-fg" : "text-content hover:bg-surface-muted",
-                  ].join(" ")
-                }
-              >
-                <FontAwesomeIcon icon={item.icon} aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+          {items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={() => setDrawerOpen(false)}
+              className={({ isActive }) =>
+                [
+                  "flex items-center gap-3 px-3 min-h-[48px] rounded-lg text-base font-medium no-underline",
+                  isActive ? "bg-brand text-brand-fg" : "text-content hover:bg-surface-muted",
+                ].join(" ")
+              }
+            >
+              <FontAwesomeIcon icon={item.icon} aria-hidden="true" />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
         <hr className="my-4 border-border" />
         <AccountSection />
