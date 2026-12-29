@@ -112,8 +112,8 @@ A **Holdings** page: total value and gain, one section per account, positions th
 
 ## Later, each on its own
 
-1. **HomeLens widget.** Ticker, day change and weight by default; dollar amounts only with the existing "show amounts" setting on.
-2. **MCP tool** so Claude can read holdings. Off by default.
+1. **HomeLens widget** (built). Ticker, day change and weight by default; dollar amounts only with the existing "show amounts" setting on.
+2. **MCP tool** (built) so Claude can read holdings. Off by default: `Mcp__EnableHoldings`.
 3. **Connectors.** CSV parsers and connectors both produce the same list of accounts and positions, so a connector replaces only the upload step.
 
 | Connector | Covers | Cost to you |

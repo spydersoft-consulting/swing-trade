@@ -109,6 +109,44 @@ public class McpTests
         }
     }
 
+    [Test]
+    public async Task ToolsList_HoldingsFlagOn_AddsGetHoldingsOnlyForCallersWhoAlsoHoldTrader()
+    {
+        await using var host = await StartAsync(new() { ["Mcp:EnableHoldings"] = "true" });
+        Assert.That(await ListToolNamesAsync(host, Token(roles: McpAndTrader)), Is.EquivalentTo(ReadTools.Append("get_holdings")));
+        Assert.That(await ListToolNamesAsync(host, Token(roles: McpOnly)), Is.EquivalentTo(ReadTools));
+    }
+
+    [TestCase(false, 0)]
+    [TestCase(true, 1)]
+    public async Task GetHoldings_ListsLotsOnlyWhenAsked(bool includeLots, int lots)
+    {
+        await using var host = await StartAsync(new() { ["Mcp:EnableHoldings"] = "true" }, async db =>
+        {
+            var account = new HoldingAccount { Name = "Plan" };
+            db.HoldingAccounts.Add(account);
+            await db.SaveChangesAsync();
+            db.HoldingsImports.Add(new HoldingsImport
+            {
+                AccountId = account.Id, AsOf = new DateOnly(2026, 10, 9), Source = "test",
+                Positions =
+                [
+                    new Position
+                    {
+                        Ticker = "AAA", Quantity = 2, FileValue = 20,
+                        Lots = [new Lot { Acquired = new DateOnly(2025, 1, 2), Quantity = 2 }]
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var rpc = await ToolAsync(host.CreateClient(), "get_holdings", new { includeLots }, Token(roles: McpAndTrader));
+
+        var position = ToolPayload(rpc).GetProperty("data").GetProperty("accounts")[0].GetProperty("positions")[0];
+        Assert.That((position.GetProperty("ticker").GetString(), position.GetProperty("lots").GetArrayLength()), Is.EqualTo(("AAA", lots)));
+    }
+
     // ---------------------------------------------------------------------------------------------- add_note
 
     [Test]

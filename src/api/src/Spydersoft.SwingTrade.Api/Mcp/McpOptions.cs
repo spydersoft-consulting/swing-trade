@@ -28,6 +28,9 @@ public sealed class McpOptions
     /// <summary>Registers add_instrument and set_instrument_active (which additionally need the swingtrade.trader role). Off by default.</summary>
     public bool EnableWatchlistManagement { get; set; }
 
+    /// <summary>Registers get_holdings (which additionally needs the swingtrade.trader role). Off by default.</summary>
+    public bool EnableHoldings { get; set; }
+
     /// <summary>Host names the MCP routes answer to. Empty means the host of <see cref="PublicUrl"/>.</summary>
     public string[] AllowedHosts { get; set; } = [];
 

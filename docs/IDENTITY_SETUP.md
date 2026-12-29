@@ -70,6 +70,7 @@ An unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_me
 | `Mcp__EnableJournalWrites` | `false` (default). `true` registers `record_pass` and `log_planned_trade` (needs `swingtrade.trader`) |
 | `Mcp__EnableTradeLifecycle` | `false` (default). `true` registers `fill_trade`, `close_trade` and `cancel_trade` (needs `swingtrade.trader`) |
 | `Mcp__EnableWatchlistManagement` | `false` (default). `true` registers `add_instrument` and `set_instrument_active` (needs `swingtrade.trader`) |
+| `Mcp__EnableHoldings` | `false` (default). `true` registers `get_holdings`, which reads your holdings (needs `swingtrade.trader`) |
 | `Mcp__RequestsPerMinute` | optional, default 120 for `/mcp` and the metadata routes together |
 | `Auth__Authority` | the issuer, exactly as in Duende's discovery document, no trailing slash |
 
