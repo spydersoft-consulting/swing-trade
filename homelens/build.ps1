@@ -82,5 +82,12 @@ try {
     if (-not $Version) { $Version = (Get-Content plugin.json -Raw | ConvertFrom-Json).version }
     Remove-Item (Join-Path $artifacts 'Spydersoft.SwingTrade.HomeLens.*.nupkg')
     dotnet pack package -c Release -p:Version=$Version -o $artifacts
+
+    # HomeLens installs only clean entry names.
+    $nupkg = [IO.Compression.ZipFile]::OpenRead((Join-Path (Resolve-Path $artifacts) "Spydersoft.SwingTrade.HomeLens.$Version.nupkg"))
+    try { $entries = $nupkg.Entries.FullName | Where-Object { $_ -like 'homelens*' } }
+    finally { $nupkg.Dispose() }
+    $entries | Write-Host
+    if ($entries -notcontains 'homelens/plugin.json' -or ($entries -match '//|\\')) { throw 'The nupkg has bad entry names.' }
 }
 finally { Pop-Location }

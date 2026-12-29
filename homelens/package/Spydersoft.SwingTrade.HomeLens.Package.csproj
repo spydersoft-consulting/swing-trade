@@ -16,7 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\.packages\stage\**\*" Pack="true" PackagePath="homelens\" />
+    <None Include="..\.packages\stage\**\*" Pack="true" PackagePath="homelens/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
