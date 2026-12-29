@@ -73,6 +73,17 @@ public static class SwingTradeAuthorizationExtensions
 
     private static void Build(AuthorizationPolicyBuilder policy, params string[] roles) => Build(policy, false, roles);
 
+    private static void Build(AuthorizationPolicyBuilder policy, bool mcpAudience, params string[] roles)
+    {
+        policy.RequireAuthenticatedUser();
+        if (mcpAudience)
+            policy.AddRequirements(new McpAudienceRequirement());
+        else
+            policy.RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == SwingTradeAuth.AudienceClaimType && c.Value == SwingTradeAuth.Audience));
+        policy.RequireClaim(SwingTradeAuth.SubjectClaimType)
+            .RequireAssertion(ctx => ctx.User.Claims.Any(c => c.Type == SwingTradeAuth.RoleClaimType && roles.Contains(c.Value)));
+    }
+
     private static void BuildFull(AuthorizationPolicyBuilder policy, params string[] roles) => BuildFull(policy, false, roles);
 
     private static void BuildFull(AuthorizationPolicyBuilder policy, bool mcpAudience, params string[] roles)
@@ -86,17 +97,6 @@ public static class SwingTradeAuthorizationExtensions
         user.FindAll(SwingTradeAuth.ScopeClaimType)
             .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Contains(SwingTradeAuth.Scopes.Full, StringComparer.Ordinal);
-
-    private static void Build(AuthorizationPolicyBuilder policy, bool mcpAudience, params string[] roles)
-    {
-        policy.RequireAuthenticatedUser();
-        if (mcpAudience)
-            policy.AddRequirements(new McpAudienceRequirement());
-        else
-            policy.RequireAssertion(ctx => ctx.User.HasClaim(c => c.Type == SwingTradeAuth.AudienceClaimType && c.Value == SwingTradeAuth.Audience));
-        policy.RequireClaim(SwingTradeAuth.SubjectClaimType)
-            .RequireAssertion(ctx => ctx.User.Claims.Any(c => c.Type == SwingTradeAuth.RoleClaimType && roles.Contains(c.Value)));
-    }
 }
 
 public sealed class McpAudienceRequirement : IAuthorizationRequirement;

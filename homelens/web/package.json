@@ -17,6 +17,7 @@
     "@module-federation/vite": "1.26.0",
     "@spydersoft/homelens-sdk": "portal:./.sdk",
     "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.3.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
