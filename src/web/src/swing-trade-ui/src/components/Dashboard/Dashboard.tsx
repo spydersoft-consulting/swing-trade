@@ -164,7 +164,7 @@ const DashboardBody: React.FC<{
               ? "No position limit"
               : data.openCountOverLimit
                 ? "Over the position limit"
-                : "Against the limit in Settings"
+                : "Against this strategy’s limit"
           }
         />
         <KpiTile

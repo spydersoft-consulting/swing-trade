@@ -70,7 +70,7 @@ test.describe("create", () => {
   });
 
   test("POST /trades creates an Open trade when it has an open date", async ({ tracked }) => {
-    const open = await tracked.trade(plan({ status: "Open", openDate: "2026-10-09" }));
+    const open = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-10-09" }));
 
     expect(open.status).toBe("Open");
     expect(open.openDate).toBe("2026-10-09");
@@ -173,7 +173,7 @@ test.describe("status transitions", () => {
     const planned = await tracked.trade(plan());
     expect((await api.trader.post(`/api/v1/trades/${planned.id}/close`, { data: { exitPrice: 200, exitDate: "2026-10-12" } })).status(), "close a Planned trade").toBe(409);
 
-    const open = await tracked.trade(plan({ status: "Open", openDate: "2026-10-09" }));
+    const open = await tracked.trade(plan({ ticker: "XLF", status: "Open", openDate: "2026-10-09" }));
     await expectFieldErrors(await api.trader.post(`/api/v1/trades/${open.id}/close`, { data: { exitPrice: 0, exitDate: "2026-10-12" } }), "ExitPrice");
     await expectFieldErrors(await api.trader.post(`/api/v1/trades/${open.id}/close`, { data: { exitPrice: 200, exitDate: "2026-10-01" } }), "ExitDate");
 

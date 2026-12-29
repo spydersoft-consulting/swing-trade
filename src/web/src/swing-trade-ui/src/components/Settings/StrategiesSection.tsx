@@ -30,6 +30,7 @@ export const StrategiesSection: React.FC = () => {
           <Button
             type="button"
             label="Add strategy"
+            className="shrink-0 whitespace-nowrap"
             size="sm"
             icon={<FontAwesomeIcon icon={faPlus} />}
             onClick={() => setEditing(null)}

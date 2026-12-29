@@ -10,7 +10,7 @@ test("a second strategy holds the same ticker with its own levels and results", 
     name: "End-to-end", active: true, isDefault: false, maxOpenPositions: null, enforceCash: false,
     startingCapital: 2000, stopLookback: 10, targetLookback: null, targetRMultiple: 2,
   };
-  await json(await api.admin.post("/api/v1/strategies", { data: { ...strategy, key } }));
+  await json(await api.admin.post("/api/v1/strategies", { data: { ...strategy, key } }), 201);
   try {
     const open = { ticker: "XLV", status: "Open", openDate: "2026-10-09", shares: 2, entryPrice: 50 } as const;
     const first = await tracked.trade({ ...open, stopPrice: 48, targetPrice: 55 });

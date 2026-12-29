@@ -240,7 +240,7 @@ export const Trades: React.FC = () => {
                 sortable
                 frozen
                 body={(t: TradeDto) => (
-                  <span>
+                  <span className="whitespace-nowrap">
                     <span className="font-semibold">{t.ticker}</span>{" "}
                     <Pill
                       tone="neutral"
