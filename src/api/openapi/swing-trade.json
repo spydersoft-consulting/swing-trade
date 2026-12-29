@@ -2338,6 +2338,7 @@
           "gain",
           "priceDate",
           "atClose",
+          "dayChangePercent",
           "lots"
         ],
         "type": "object",
@@ -2389,6 +2390,13 @@
           },
           "atClose": {
             "type": "boolean"
+          },
+          "dayChangePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           },
           "lots": {
             "type": "array",

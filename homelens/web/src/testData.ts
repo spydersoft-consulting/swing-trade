@@ -61,5 +61,15 @@ export const plannedTrade: Trade = {
 export const data: SwingTradeData = {
   trades: [openTrade, plannedTrade],
   series: { AAA: bars(100), BBB: bars(45) },
+  holdings: {
+    rows: [
+      { ticker: "AAA", cash: false, weight: 62.5, changePercent: 1.01, asOf: "2026-04-30", atClose: true, value: null, gain: null },
+      { ticker: "FND", cash: false, weight: 30, changePercent: null, asOf: "2026-04-15", atClose: false, value: null, gain: null },
+      { ticker: "MMF", cash: true, weight: 7.5, changePercent: null, asOf: "2026-04-15", atClose: false, value: null, gain: null },
+    ],
+    value: null,
+    gain: null,
+    problem: null,
+  },
   problems: [],
 };
