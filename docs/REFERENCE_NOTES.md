@@ -51,7 +51,7 @@ Source: `d:\spydersoft\pitstop\pitstop` (app) and `d:\spydersoft\pitstop\pitstop
 
 ## Frontend
 
-- Vite 8, React 19, TypeScript 6, **Yarn 4** (corepack), Node 24.
+- Vite 8, React 19, TypeScript 6, **Yarn 4** (corepack), Node 26.
 - UI: **PrimeReact** + Tailwind 4, FontAwesome and PrimeIcons. Charts: **Chart.js** (no Recharts).
 - Routing: `react-router-dom` 7 (`AppRouter.tsx`). State/data: **Redux Toolkit** slices (`store/slices/*`) with per-resource `api/*Api.ts` wrappers over the generated client; no TanStack Query.
 - Layout helpers: `KpiTile`, `PageHeader`, `NavigationBar`. Runtime config via the BFF's dynamic `/config.js`.

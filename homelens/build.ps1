@@ -60,9 +60,9 @@ try {
 
     Push-Location web
     try {
-        corepack yarn install
-        if (-not $SkipTests) { corepack yarn test }
-        corepack yarn build
+        npx --yes corepack yarn install
+        if (-not $SkipTests) { npx --yes corepack yarn test }
+        npx --yes corepack yarn build
     }
     finally { Pop-Location }
 

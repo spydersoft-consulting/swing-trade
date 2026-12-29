@@ -29,7 +29,7 @@ A few things are out of scope and will likely be closed:
 
 ## Development setup
 
-Prerequisites: .NET 10 SDK, Node 24 with corepack (Yarn 4), and Docker or podman (`ASPIRE_CONTAINER_RUNTIME=podman`).
+Prerequisites: .NET 10 SDK, Node 26 with Corepack (`npm install -g corepack`; Yarn 4), and Docker or podman (`ASPIRE_CONTAINER_RUNTIME=podman`).
 
 ```bash
 corepack enable

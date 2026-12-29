@@ -56,7 +56,8 @@ if (useMockOidc)
 
 // --- API ---
 
-var api = builder.AddProject<Projects.Spydersoft_SwingTrade_Api>("api", launchProfileName: "http")
+var api = builder.AddDotnetProject("api", "../api/src/Spydersoft.SwingTrade.Api/Spydersoft.SwingTrade.Api.csproj",
+        options => options.LaunchProfileName = "http")
     .WithEndpoint("http", e => { e.Port = ApiPort; e.TargetPort = ApiPort; e.IsProxied = false; })
     .WithEnvironment("ASPNETCORE_URLS", "http://localhost:" + ApiPort)
     .WithEnvironment("Telemetry__Log__Type", "otlp")
@@ -115,7 +116,8 @@ else
 var frontendProjectDir = Path.GetFullPath(
     Path.Combine(builder.Environment.ContentRootPath, "..", "web", "src", "Spydersoft.SwingTrade.Frontend"));
 
-var web = builder.AddProject<Projects.Spydersoft_SwingTrade_Frontend>("web", launchProfileName: "http")
+var web = builder.AddDotnetProject("web", "../web/src/Spydersoft.SwingTrade.Frontend/Spydersoft.SwingTrade.Frontend.csproj",
+        options => options.LaunchProfileName = "http")
     .WithEndpoint("http", e => { e.Port = WebPort; e.TargetPort = WebPort; e.IsProxied = false; })
     .WithEnvironment("ASPNETCORE_URLS", "http://localhost:" + WebPort)
     .WithEnvironment("ASPNETCORE_CONTENTROOT", frontendProjectDir)

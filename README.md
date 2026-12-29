@@ -51,7 +51,7 @@ There is no docker-compose file. Locally the .NET Aspire AppHost starts everythi
 **Prerequisites**
 
 - .NET 10 SDK (`global.json` pins 10.0.100, roll forward to the latest minor).
-- Node 24 with corepack (`corepack enable`, which provides Yarn 4). The first run builds the React app.
+- Node 26 with Corepack (`npm install -g corepack`, then `corepack enable`, which provides Yarn 4). The first run builds the React app.
 - A container runtime for Postgres and the mock identity server: Docker, or podman with `ASPIRE_CONTAINER_RUNTIME=podman`.
 - Access to the `spydersoft` NuGet feed in `src/nuget.config` (GitHub Packages needs a token with `read:packages`, for `Spydersoft.Platform.Hosting`). Configure it once: `dotnet nuget update source spydersoft --username <you> --password <PAT> --store-password-in-clear-text`.
 

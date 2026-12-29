@@ -53,6 +53,14 @@ stages:
 
       buildProject: Spydersoft.SwingTrade.slnx
 
+      setupSteps:
+        - task: NodeTool@0
+          inputs:
+            versionSpec: "26.x"
+        # Node 26 no longer ships Corepack.
+        - bash: npm install -g corepack
+          displayName: Install Corepack
+
       # The template restores every *.csproj. The plugin projects only restore through homelens/build.ps1, which the
       # homelens_plugin stage runs.
       prebuildSteps:
@@ -85,7 +93,7 @@ stages:
       # The React UI (a yarn workspace member, like PitStop's). The UI has its own SonarCloud project (key in src/web/react-sonar-project.properties).
       uiEnabled: true
       uiSourceDirectory: src/web/src/swing-trade-ui
-      uiNodeVersion: "24.x"
+      uiNodeVersion: "26.x"
       uiUseYarn2: true
       uiCodeCoverageFile: src/web/src/swing-trade-ui/output/coverage/cobertura-coverage.xml
       uiUnitTestFile: src/web/src/swing-trade-ui/output/test/junit.xml
@@ -163,15 +171,18 @@ stages:
       dependsOn:
         - Build
       netCoreVersion: "10.0.x"
-      nodeVersion: "24.x"
+      nodeVersion: "26.x"
       externalFeedCredentials: SpydersoftGithub
       setupSteps:
-        # UseNode@1 mis-resolves "24.x" to a stale cached Node on ubuntu-latest, which breaks corepack. Force the PATH
-        # back to Node 24.x with NodeTool@0 (same workaround as PitStop's pipeline).
+        # UseNode@1 mis-resolves "26.x" to a stale cached Node on ubuntu-latest (same workaround as PitStop's pipeline).
         - task: NodeTool@0
-          displayName: "Force Node 24.x (UseNode@1 workaround)"
+          displayName: "Force Node 26.x (UseNode@1 workaround)"
           inputs:
-            versionSpec: "24.x"
+            versionSpec: "26.x"
+
+        # Node 26 no longer ships Corepack.
+        - bash: npm install -g corepack
+          displayName: Install Corepack
 
         # The AppHost builds the web BFF project, whose MSBuild targets run `yarn install` and `yarn build` for the UI,
         # so the workspace dependencies (swing-trade-ui is a yarn workspace member) are installed first.
@@ -215,7 +226,10 @@ stages:
               version: "10.0.x"
           - task: NodeTool@0
             inputs:
-              versionSpec: "24.x"
+              versionSpec: "26.x"
+          # Node 26 no longer ships Corepack.
+          - bash: npm install -g corepack
+            displayName: Install Corepack
           - pwsh: ./swing-trade/homelens/build.ps1 -HomeLensRepo "$(Pipeline.Workspace)/s/homelens" -Version "$(Build.BuildNumber)"
             workingDirectory: $(Pipeline.Workspace)/s
             displayName: Test and package

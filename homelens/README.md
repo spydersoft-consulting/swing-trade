@@ -33,7 +33,7 @@ Needs a HomeLens with the **OpenID Connect sign-in** connection type, and a Swin
 ./build.ps1
 ```
 
-This runs the tests and writes `swing-trade-homelens.zip` and a `.nupkg` to `../artifacts/`. It needs PowerShell 7, a .NET 10 or later SDK, Node with corepack, and a clone of HomeLens beside this repository (or `-HomeLensRepo`).
+This runs the tests and writes `swing-trade-homelens.zip` and a `.nupkg` to `../artifacts/`. It needs PowerShell 7, a .NET 10 or later SDK, Node, and a clone of HomeLens beside this repository (or `-HomeLensRepo`).
 
 The clone is there because `Spydersoft.HomeLens.Plugins.Abstractions` and `@spydersoft/homelens-sdk` are not published yet. Once they are: remove the packing and copying in `build.ps1` and the local feed in `nuget.config`, set both versions, and drop the HomeLens checkout from the pipeline.
 
