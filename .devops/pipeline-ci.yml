@@ -212,6 +212,9 @@ stages:
     displayName: HomeLens plugin
     dependsOn:
       - integration_tests
+    variables:
+      - ${{ if ne(variables['Build.Reason'], 'PullRequest') }}:
+          - group: nuget-spydersoft-github
     jobs:
       - job: package
         pool:
@@ -235,14 +238,11 @@ stages:
             displayName: Test and package
           - publish: $(Pipeline.Workspace)/s/swing-trade/artifacts
             artifact: homelens-plugin
-          # SpydersoftGithub's token needs write:packages.
-          - task: NuGetAuthenticate@1
-            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
-            inputs:
-              nuGetServiceConnections: SpydersoftGithub
           - pwsh: >
               dotnet nuget push "$(Pipeline.Workspace)/s/swing-trade/artifacts/*.nupkg"
-              --source https://nuget.pkg.github.com/spydersoft-consulting/index.json
-              --api-key az --skip-duplicate
+              --source "$(nuget-feed-url)"
+              --api-key "$env:NUGET_API_KEY" --skip-duplicate
+            env:
+              NUGET_API_KEY: $(nuget-feed-api-key)
             condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/tags/')))
             displayName: Push to GitHub Packages
