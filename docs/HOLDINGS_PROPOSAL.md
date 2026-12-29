@@ -26,6 +26,17 @@ The [build plan](BUILD_PLAN.md) puts brokerage credentials, the E\*TRADE API and
 | `Account` | broker, name you choose, last 4 digits of the account number, type (taxable, IRA, Roth, 401k, other) |
 | `HoldingsImport` | account, as-of date, imported at, source (`fidelity-csv`, `etrade-csv`), row count |
 | `Position` | import, ticker, description, quantity (decimal), cost basis (optional), file price, file value, kind (security or cash) |
+| `Lot` | position, date acquired, quantity, cost basis (optional), origin (vest, ESPP, purchase, dividend reinvestment, unknown), status (held or unvested), vest date |
+
+## Lots
+
+- Lots are the detail behind a position. A position's quantity and cost basis are the sums of its held lots. A file without lot detail gives a position with no lots.
+- Each lot shows its gain and whether it has been held more than a year. This is informational, not tax advice.
+- Cost basis is shown as the broker reports it. For vested and ESPP shares that can differ from the tax basis.
+- Unvested shares are listed separately and left out of value and gain totals.
+- A broker may put lot detail in a different file from the positions download, such as a stock plan export. Each file type needs its own parser.
+
+## Privacy
 
 - Full account numbers are never stored, and the uploaded file is discarded after parsing.
 - Imports are kept. The latest one per account is what you see; older ones allow a value history later and let you undo a bad upload.
@@ -62,7 +73,7 @@ Reading holdings requires the Trader or Admin role, unlike trades, which the Rea
 
 ## Screens
 
-A **Holdings** page: total value and gain, one section per account, an upload button with the preview step.
+A **Holdings** page: total value and gain, one section per account, positions that expand into their lots, an upload button with the preview step.
 
 ## Later, each on its own
 
@@ -83,6 +94,7 @@ A **Holdings** page: total value and gain, one section per account, an upload bu
 
 ## Needed from you
 
-- One positions download from each broker, to build the parsers from. I have not confirmed either broker's column headers. Replace the account numbers, quantities and amounts with made-up values, keep the headers, footer text and row types, and do not commit the originals.
+- One download from each broker that shows lot detail (for stock plan shares, the expanded holdings export), to build the parsers from. I have not confirmed either broker's layout, or that both offer lots as a file (it may be XLSX, not CSV). Replace the account numbers, quantities and amounts with made-up values, keep the headers, footer text and row types, and do not commit the originals.
+- Whether unvested shares should appear at all.
 - Whether any account is a 401k or holds funds without a ticker.
 - Whether the Reader role should see holdings.
