@@ -279,6 +279,18 @@ public class HoldingsServiceTests
     }
 
     [Test]
+    public async Task QuotedCells_AndAMissingFinalLineBreak_AreRead()
+    {
+        var file = Positions(extra: "Z00001111,Individual,DDD,\"THE \"\"D\"\" CO\",1,$5.00,,$5.00,,,,,,$4.00,$4.00,Cash,");
+        file.Content = file.Content[..file.Content.AsSpan().IndexOf("\r\n\r\n"u8)];
+
+        var preview = await _holdings.PreviewAsync(Upload(file));
+
+        var positions = preview.Value!.Accounts.Single().Positions;
+        Assert.That(positions.Single(p => p.Ticker == "DDD").Description, Is.EqualTo("THE \"D\" CO"));
+    }
+
+    [Test]
     public async Task AccountsCanBeRenamed()
     {
         var id = (await ImportAsync(StockPlan())).Accounts.Single().Id;

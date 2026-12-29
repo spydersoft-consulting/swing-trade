@@ -115,7 +115,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             errors.Add(nameof(request.Files), $"Upload between 1 and {MaxFiles} files.");
         if (errors.Any) return errors.ToResult<Plan>();
 
-        var upload = Parse(request.Files!, errors);
+        var upload = Parse(request.Files, errors);
         if (errors.Any) return errors.ToResult<Plan>();
 
         var existing = await db.HoldingAccounts.ToListAsync(ct);
@@ -128,19 +128,9 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             if (account is null) continue;
 
             if (account.Id != 0 && planned.Any(p => p.Account.Id == account.Id))
-            {
                 errors.Add(nameof(request.Files), $"Two files describe the account {account.Name}.");
-                continue;
-            }
-
-            var previous = account.Id == 0 ? null : await LatestAsync(account.Id, ct);
-            var import = BuildImport(account, parsed, request.AsOf);
-            AttachLots(account, import, previous, upload, usedLotFiles);
-
-            if (previous is not null && import.AsOf < previous.AsOf)
-                upload.Warnings.Add($"{account.Name}: this file is older ({import.AsOf:yyyy-MM-dd}) than the current one ({previous.AsOf:yyyy-MM-dd}).");
-
-            planned.Add(new Planned(account, import, previous));
+            else
+                planned.Add(await PlanAccountAsync(account, parsed, request.AsOf, upload, usedLotFiles, ct));
         }
 
         foreach (var file in upload.LotFiles.Where(f => !usedLotFiles.Contains(f)))
@@ -177,6 +167,20 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         if (upload.Accounts.GroupBy(a => (a.Broker, a.Last4, a.Name)).Any(g => g.Count() > 1))
             errors.Add(field, "Two files describe the same account.");
         return upload;
+    }
+
+    private async Task<Planned> PlanAccountAsync(
+        HoldingAccount account, ParsedAccount parsed, DateOnly? asOf, ParsedUpload upload, HashSet<ParsedLotFile> usedLotFiles,
+        CancellationToken ct)
+    {
+        var previous = account.Id == 0 ? null : await LatestAsync(account.Id, ct);
+        var import = BuildImport(account, parsed, asOf);
+        AttachLots(account, import, previous, upload, usedLotFiles);
+
+        if (previous is not null && import.AsOf < previous.AsOf)
+            upload.Warnings.Add($"{account.Name}: this file is older ({import.AsOf:yyyy-MM-dd}) than the current one ({previous.AsOf:yyyy-MM-dd}).");
+
+        return new Planned(account, import, previous);
     }
 
     private HoldingsImport BuildImport(HoldingAccount account, ParsedAccount parsed, DateOnly? asOf) => new()

@@ -18,27 +18,19 @@ internal static class TableReaders
         var rows = new List<string[]>();
         var row = new List<string>();
         var cell = new StringBuilder();
-        var quoted = false;
         var i = 0;
 
         while (i < text.Length)
         {
             var c = text[i++];
-            if (quoted)
-            {
-                // A doubled quote is a literal one; a single quote ends the quoted part.
-                var escaped = c == '"' && i < text.Length && text[i] == '"';
-                if (c != '"' || escaped) cell.Append(c);
-                else quoted = false;
-                if (escaped) i++;
-            }
-            else if (c == '"' && cell.Length == 0) quoted = true;
+            if (c == '"' && cell.Length == 0) i = ReadQuoted(text, i, cell);
             else if (c == ',') EndCell();
             else if (c == '\n') EndRow();
             else if (c != '\r') cell.Append(c);
         }
 
-        if (cell.Length > 0 || row.Count > 0) EndRow();
+        // A last line without a line break.
+        if (text.Length > 0 && text[^1] != '\n') EndRow();
         return rows;
 
         void EndCell()
@@ -53,6 +45,25 @@ internal static class TableReaders
             rows.Add([.. row]);
             row.Clear();
         }
+    }
+
+    /// <summary>Appends the quoted text starting at <paramref name="i"/> and returns the index after its closing quote.</summary>
+    private static int ReadQuoted(string text, int i, StringBuilder cell)
+    {
+        while (i < text.Length)
+        {
+            var c = text[i++];
+            if (c == '"')
+            {
+                // A doubled quote is a literal one; a single quote ends the quoted part.
+                if (i >= text.Length || text[i] != '"') return i;
+                i++;
+            }
+
+            cell.Append(c);
+        }
+
+        return i;
     }
 
     /// <summary>Rows of the sheet with this name, or null when the workbook has no such sheet.</summary>
