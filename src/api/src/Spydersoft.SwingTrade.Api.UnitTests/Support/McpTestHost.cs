@@ -121,9 +121,10 @@ internal sealed class McpTestHost : IAsyncDisposable
     }
 
     /// <summary>A signed token. Roles become repeated role claims (an array in the JWT payload).</summary>
-    public static string Token(string sub = Owner, string[]? roles = null, string audience = SwingTradeAuth.Audience, DateTime? expires = null)
+    public static string Token(string sub = Owner, string[]? roles = null, string audience = SwingTradeAuth.Audience, DateTime? expires = null,
+        string scope = SwingTradeAuth.Scopes.Full)
     {
-        var claims = new List<Claim> { new("sub", sub) };
+        var claims = new List<Claim> { new("sub", sub), new("scope", scope) };
         claims.AddRange((roles ?? [SwingTradeAuth.Roles.Mcp]).Select(r => new Claim("role", r)));
         var descriptor = new SecurityTokenDescriptor
         {

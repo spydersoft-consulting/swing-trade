@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,7 @@ public static class SwingTradeAuthorizationExtensions
     /// <summary>
     /// Registers the Read, Write, Admin and Mcp policies. Each requires an authenticated user, the swingtrade audience,
     /// a sub claim, and a role. Admin satisfies Write, Write satisfies Read. Mcp is independent of the REST roles.
+    /// Every policy but Read also requires the full <c>swingtrade</c> scope, so a <c>swingtrade.read</c> token cannot write.
     /// McpOwner is Mcp plus the configured owner subject; it guards the /mcp route and fails closed with no owner configured.
     /// The Mcp policies also accept <c>Mcp:PublicUrl</c> as the audience (the RFC 8707 resource Claude requests); the REST policies do not.
     /// </summary>
@@ -27,13 +29,13 @@ public static class SwingTradeAuthorizationExtensions
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, LoggingAuthorizationResultHandler>();
         return services.AddAuthorizationBuilder()
             .AddPolicy(SwingTradeAuth.Policies.Read, p => Build(p, SwingTradeAuth.Roles.Reader, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
-            .AddPolicy(SwingTradeAuth.Policies.Write, p => Build(p, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
-            .AddPolicy(SwingTradeAuth.Policies.Admin, p => Build(p, SwingTradeAuth.Roles.Admin))
-            .AddPolicy(SwingTradeAuth.Policies.Mcp, p => Build(p, mcpAudience: true, SwingTradeAuth.Roles.Mcp))
-            .AddPolicy(SwingTradeAuth.Policies.McpWrite, p => Build(p, mcpAudience: true, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
+            .AddPolicy(SwingTradeAuth.Policies.Write, p => BuildFull(p, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
+            .AddPolicy(SwingTradeAuth.Policies.Admin, p => BuildFull(p, SwingTradeAuth.Roles.Admin))
+            .AddPolicy(SwingTradeAuth.Policies.Mcp, p => BuildFull(p, mcpAudience: true, SwingTradeAuth.Roles.Mcp))
+            .AddPolicy(SwingTradeAuth.Policies.McpWrite, p => BuildFull(p, mcpAudience: true, SwingTradeAuth.Roles.Trader, SwingTradeAuth.Roles.Admin))
             .AddPolicy(SwingTradeAuth.Policies.McpOwner, p =>
             {
-                Build(p, mcpAudience: true, SwingTradeAuth.Roles.Mcp);
+                BuildFull(p, mcpAudience: true, SwingTradeAuth.Roles.Mcp);
                 p.AddRequirements(new McpOwnerRequirement());
             })
             .Services;
@@ -70,6 +72,20 @@ public static class SwingTradeAuthorizationExtensions
     }
 
     private static void Build(AuthorizationPolicyBuilder policy, params string[] roles) => Build(policy, false, roles);
+
+    private static void BuildFull(AuthorizationPolicyBuilder policy, params string[] roles) => BuildFull(policy, false, roles);
+
+    private static void BuildFull(AuthorizationPolicyBuilder policy, bool mcpAudience, params string[] roles)
+    {
+        Build(policy, mcpAudience, roles);
+        policy.RequireAssertion(ctx => ctx.User.HasFullScope());
+    }
+
+    /// <summary>The scope claim arrives as one claim per scope, or as one space-separated string.</summary>
+    public static bool HasFullScope(this ClaimsPrincipal user) =>
+        user.FindAll(SwingTradeAuth.ScopeClaimType)
+            .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Contains(SwingTradeAuth.Scopes.Full, StringComparer.Ordinal);
 
     private static void Build(AuthorizationPolicyBuilder policy, bool mcpAudience, params string[] roles)
     {

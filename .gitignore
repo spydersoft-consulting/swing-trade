@@ -22,3 +22,8 @@ NUL
 
 # Local image build output (scripts/build-images.*)
 artifacts/
+
+# HomeLens plugin build inputs and output (homelens/build.ps1)
+homelens/.packages/
+homelens/web/.sdk/
+homelens/web/dist/

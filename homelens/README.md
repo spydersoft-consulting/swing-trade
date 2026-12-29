@@ -1,0 +1,40 @@
+# Swing Trade for HomeLens
+
+A [HomeLens](https://github.com/spydersoft-consulting/homelens) plugin showing the planned and open trades in Swing Trade.
+
+| Widget | Shows | Options |
+| --- | --- | --- |
+| `trades` | Each trade's last close, entry, stop and target. Tapping one opens its chart | **Show**: all, open or planned |
+| `trade-chart` | One trade's closes with MA20, MA50 and its levels | **Ticker**: empty shows the first open trade |
+
+Prices are Swing Trade's **end-of-day closes**, not live quotes. Shares, position size, risk and profit leave the server only with **Show amounts** on, and every screen can then read them.
+
+## Install
+
+Needs a HomeLens with the **OpenID Connect sign-in** connection type, and a Swing Trade API that knows the `swingtrade.read` scope.
+
+1. Create the scope and client on the identity server: [read-only scope and the HomeLens client](../docs/IDENTITY_SETUP.md#read-only-scope-and-the-homelens-client).
+2. In HomeLens, upload the zip on **Plugins** and restart.
+3. On **Connections**, add an **OpenID Connect sign-in** connection, save, and click **Connect account**.
+
+| Field | Value |
+| --- | --- |
+| Address | Where the **API itself** answers `/api/v1`, such as its in-cluster service `http://<release>-api.<namespace>` |
+| Authority | `https://auth.mattgerega.com` |
+| Client ID, secret | Of the client from step 1 |
+
+4. In the plugin's settings, choose the connection.
+
+> Not the UI host: its `/api/v1` goes through the BFF, which wants its own session cookie, and the MCP host routes only `/mcp`. A HomeLens outside the cluster has no address to use until the chart routes the API.
+
+## Build
+
+```powershell
+./build.ps1
+```
+
+This runs the tests and writes `../artifacts/swing-trade-homelens.zip`. It needs PowerShell 7, a .NET 10 or later SDK, Node with corepack, and a clone of HomeLens beside this repository (or `-HomeLensRepo`).
+
+The clone is there because `Spydersoft.HomeLens.Plugins.Abstractions` and `@spydersoft/homelens-sdk` are not published yet. Once they are: remove the packing and copying in `build.ps1` and the local feed in `nuget.config`, set both versions, and CI can build the zip.
+
+To work on the widgets alone, run `build.ps1` once, then `corepack yarn dev` in `web/`; the harness draws them with made-up trades.

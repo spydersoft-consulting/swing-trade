@@ -143,3 +143,11 @@ test("GET /auth/info reports each persona's roles and what the UI may offer", as
     expect(info.subject, persona).toBeTruthy();
   }
 });
+
+test("a swingtrade.read token can read but not write, whatever the user's roles", async ({ request }) => {
+  const headers = { authorization: `Bearer ${await mintToken("admin", { scope: "swingtrade.read" })}` };
+
+  expect((await request.get("/api/v1/trades", { headers })).status()).toBe(200);
+  expect((await request.post("/api/v1/trades", { headers, data: {} })).status()).toBe(403);
+  expect((await request.put("/api/v1/settings", { headers, data: {} })).status()).toBe(403);
+});

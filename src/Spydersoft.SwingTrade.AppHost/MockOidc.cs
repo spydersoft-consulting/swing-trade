@@ -24,7 +24,7 @@ internal static class MockOidc
         "ClientId": "{{ApiClientId}}",
         "ClientSecrets": ["{{ApiClientSecret}}"],
         "AllowedGrantTypes": ["password"],
-        "AllowedScopes": ["openid", "profile", "swingtrade", "other-api"],
+        "AllowedScopes": ["openid", "profile", "swingtrade", "swingtrade.read", "other-api"],
         "RequireClientSecret": true
       },
       {
@@ -73,13 +73,14 @@ internal static class MockOidc
     public static string ApiScopesJson() => """
     [
       { "Name": "swingtrade", "DisplayName": "Swing Trade API", "UserClaims": ["role"] },
+      { "Name": "swingtrade.read", "DisplayName": "Swing Trade (read only)", "UserClaims": ["role"] },
       { "Name": "other-api", "DisplayName": "Some other API", "UserClaims": ["role"] }
     ]
     """;
 
     public static string ApiResourcesJson() => """
     [
-      { "Name": "swingtrade", "DisplayName": "Swing Trade API", "Scopes": ["swingtrade"], "UserClaims": ["role"] },
+      { "Name": "swingtrade", "DisplayName": "Swing Trade API", "Scopes": ["swingtrade", "swingtrade.read"], "UserClaims": ["role"] },
       { "Name": "other-api", "DisplayName": "Some other API", "Scopes": ["other-api"], "UserClaims": ["role"] }
     ]
     """;

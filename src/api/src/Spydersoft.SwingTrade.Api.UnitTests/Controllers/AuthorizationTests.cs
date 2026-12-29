@@ -13,9 +13,11 @@ public class AuthorizationTests
     private static readonly string[] KnownPolicies =
         [SwingTradeAuth.Policies.Read, SwingTradeAuth.Policies.Write, SwingTradeAuth.Policies.Admin, SwingTradeAuth.Policies.Mcp];
 
-    private static ClaimsPrincipal User(string[] roles, string? aud = SwingTradeAuth.Audience, string? sub = "owner-1", bool authenticated = true)
+    private static ClaimsPrincipal User(string[] roles, string? aud = SwingTradeAuth.Audience, string? sub = "owner-1", bool authenticated = true,
+        string? scope = SwingTradeAuth.Scopes.Full)
     {
         var claims = new List<Claim>();
+        if (scope is not null) claims.Add(new Claim("scope", scope));
         if (aud is not null) claims.Add(new Claim("aud", aud));
         if (sub is not null) claims.Add(new Claim("sub", sub));
         claims.AddRange(roles.Select(r => new Claim("role", r)));
@@ -50,6 +52,24 @@ public class AuthorizationTests
             await Allowed(user, SwingTradeAuth.Policies.Mcp));
         Assert.That(actual, Is.EqualTo((read, write, admin, mcp)));
     }
+
+    [TestCase(SwingTradeAuth.Scopes.Read)]
+    [TestCase("openid swingtrade.read")]
+    [TestCase(null)]
+    public async Task WithoutTheFullScope_EveryRoleCanOnlyRead(string? scope)
+    {
+        var user = User([SwingTradeAuth.Roles.Admin, SwingTradeAuth.Roles.Mcp], scope: scope);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Allowed(user, SwingTradeAuth.Policies.Read), Is.True);
+            foreach (var policy in new[] { SwingTradeAuth.Policies.Write, SwingTradeAuth.Policies.Admin, SwingTradeAuth.Policies.Mcp, SwingTradeAuth.Policies.McpWrite })
+                Assert.That(await Allowed(user, policy), Is.False, policy);
+        });
+    }
+
+    [Test]
+    public async Task SpaceSeparatedScopes_AreHonoured() =>
+        Assert.That(await Allowed(User([SwingTradeAuth.Roles.Trader], scope: "openid swingtrade"), SwingTradeAuth.Policies.Write), Is.True);
 
     [TestCase("swingtrade.trader", SwingTradeAuth.Audience, true)]
     [TestCase("swingtrade.admin", McpUrl, true)]
