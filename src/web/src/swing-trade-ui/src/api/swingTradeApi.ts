@@ -1,5 +1,10 @@
 import {
+  deleteApiV1HoldingsImportsById,
   deleteApiV1TradesById,
+  getApiV1Holdings,
+  postApiV1HoldingsImports,
+  postApiV1HoldingsImportsPreview,
+  putApiV1HoldingsAccountsById,
   getApiV1AuthInfo,
   getApiV1Dashboard,
   getApiV1Instruments,
@@ -33,6 +38,9 @@ import type {
   CreateTradeRequest,
   DashboardDto,
   FillTradeRequest,
+  HoldingsDto,
+  HoldingsImportPreviewDto,
+  HoldingsImportRequest,
   InstrumentDto,
   McpCallDto,
   McpInfoDto,
@@ -44,6 +52,7 @@ import type {
   SizerRequest,
   SizerResultDto,
   TradeDto,
+  UpdateHoldingAccountRequest,
   UpdateInstrumentRequest,
   UpdateSettingsRequest,
   UpdateTradeRequest,
@@ -87,6 +96,16 @@ export const swingTradeApi = {
   notes: async (kind?: NoteKind): Promise<NoteDto[]> =>
     (await getApiV1Notes({ ...t, query: kind ? { Kind: kind } : undefined })).data,
   createNote: async (body: CreateNoteRequest): Promise<NoteDto> => (await postApiV1Notes({ ...t, body })).data,
+
+  holdings: async (): Promise<HoldingsDto> => (await getApiV1Holdings({ ...t })).data,
+  previewHoldings: async (body: HoldingsImportRequest): Promise<HoldingsImportPreviewDto> =>
+    (await postApiV1HoldingsImportsPreview({ ...t, body })).data,
+  importHoldings: async (body: HoldingsImportRequest): Promise<HoldingsDto> =>
+    (await postApiV1HoldingsImports({ ...t, body })).data,
+  deleteHoldingsImport: async (id: number): Promise<HoldingsDto> =>
+    (await deleteApiV1HoldingsImportsById({ ...t, path: { id } })).data,
+  updateHoldingAccount: async (id: number, body: UpdateHoldingAccountRequest): Promise<HoldingsDto> =>
+    (await putApiV1HoldingsAccountsById({ ...t, path: { id }, body })).data,
 
   settings: async (): Promise<SettingsDto> => (await getApiV1Settings({ ...t })).data,
   updateSettings: async (body: UpdateSettingsRequest): Promise<SettingsDto> =>

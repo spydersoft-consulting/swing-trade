@@ -11,7 +11,8 @@ namespace Spydersoft.SwingTrade.Api.UnitTests.Controllers;
 public class AuthorizationTests
 {
     private static readonly string[] KnownPolicies =
-        [SwingTradeAuth.Policies.Read, SwingTradeAuth.Policies.Write, SwingTradeAuth.Policies.Admin, SwingTradeAuth.Policies.Mcp];
+        [SwingTradeAuth.Policies.Read, SwingTradeAuth.Policies.Write, SwingTradeAuth.Policies.Admin, SwingTradeAuth.Policies.Mcp,
+        SwingTradeAuth.Policies.Holdings];
 
     private static ClaimsPrincipal User(string[] roles, string? aud = SwingTradeAuth.Audience, string? sub = "owner-1", bool authenticated = true,
         string? scope = SwingTradeAuth.Scopes.Full)
@@ -66,6 +67,13 @@ public class AuthorizationTests
                 Assert.That(await Allowed(user, policy), Is.False, policy);
         });
     }
+
+    [TestCase("swingtrade.reader", false)]
+    [TestCase("swingtrade.mcp", false)]
+    [TestCase("swingtrade.trader", true)]
+    [TestCase("swingtrade.admin", true)]
+    public async Task Holdings_NeedTraderOrAdmin_AndTheReadScopeIsEnough(string role, bool expected) =>
+        Assert.That(await Allowed(User([role], scope: SwingTradeAuth.Scopes.Read), SwingTradeAuth.Policies.Holdings), Is.EqualTo(expected));
 
     [Test]
     public async Task SpaceSeparatedScopes_AreHonoured() =>

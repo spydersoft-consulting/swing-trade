@@ -4,6 +4,19 @@ export type ClientOptions = {
   baseURL: `${string}://${string}` | (string & {});
 };
 
+export type AccountPreviewDto = {
+  accountId: null | number;
+  broker: Broker;
+  name: string;
+  last4: null | string;
+  asOf: string;
+  totals: HoldingsTotals;
+  positions: Array<PositionDto>;
+  added: Array<string>;
+  removed: Array<string>;
+  changed: Array<string>;
+};
+
 export type AuthInfoDto = {
   subject: null | string;
   roles: Array<string>;
@@ -33,6 +46,8 @@ export type BarsDto = {
   days: number;
   bars: Array<BarPointDto>;
 };
+
+export type Broker = "Fidelity" | "ETrade";
 
 export type CloseTradeRequest = {
   exitPrice?: number;
@@ -109,6 +124,51 @@ export type FillTradeRequest = {
   fillDate?: string;
 };
 
+export type HoldingAccountDto = {
+  id: number;
+  broker: Broker;
+  name: string;
+  last4: null | string;
+  type: HoldingAccountType;
+  importId: number;
+  asOf: string;
+  totals: HoldingsTotals;
+  positions: Array<PositionDto>;
+};
+
+export type HoldingAccountType = "Taxable" | "Ira" | "Roth" | "Retirement401k" | "StockPlan" | "Other";
+
+export type HoldingsDto = {
+  totals: HoldingsTotals;
+  accounts: Array<HoldingAccountDto>;
+};
+
+export type HoldingsFile = {
+  name?: string;
+  content?: string;
+};
+
+export type HoldingsImportPreviewDto = {
+  accounts: Array<AccountPreviewDto>;
+  warnings: Array<string>;
+};
+
+export type HoldingsImportRequest = {
+  files?: Array<HoldingsFile>;
+  accountId?: null | number;
+  newAccountName?: null | string;
+  asOf?: null | string;
+};
+
+export type HoldingsTotals = {
+  value: number;
+  costBasis: number;
+  gain: number;
+  positionsWithoutCostBasis: number;
+};
+
+export type HoldingTerm = "Short" | "Long";
+
 export type InstrumentDto = {
   ticker: string;
   name: string;
@@ -117,6 +177,19 @@ export type InstrumentDto = {
   isBenchmark: boolean;
   washSaleGroup: null | string;
 };
+
+export type LotDto = {
+  acquired: string;
+  quantity: number;
+  costBasis: null | number;
+  origin: LotOrigin;
+  grantDate: null | string;
+  term: HoldingTerm;
+  value: null | number;
+  gain: null | number;
+};
+
+export type LotOrigin = "Unknown" | "Vest" | "Espp" | "Purchase" | "DividendReinvestment";
 
 export type McpCallDto = {
   id: number;
@@ -153,6 +226,22 @@ export type PagedResultOfRefreshRunDto = {
   page: number;
   pageSize: number;
 };
+
+export type PositionDto = {
+  ticker: string;
+  description: string;
+  kind: PositionKind;
+  quantity: null | number;
+  price: null | number;
+  value: number;
+  costBasis: null | number;
+  gain: null | number;
+  priceDate: string;
+  atClose: boolean;
+  lots: Array<LotDto>;
+};
+
+export type PositionKind = "Security" | "Cash";
 
 export type RefreshRunDto = {
   id: number;
@@ -256,6 +345,11 @@ export type TradeStatus = "Planned" | "Open" | "Closed" | "Cancelled";
 
 export type Trend = "InsufficientData" | "Uptrend" | "Downtrend" | "Mixed";
 
+export type UpdateHoldingAccountRequest = {
+  name?: string;
+  type?: HoldingAccountType;
+};
+
 export type UpdateInstrumentRequest = {
   name?: string;
   category?: null | string;
@@ -355,6 +449,94 @@ export type GetApiV1ExportTradesCsvResponses = {
    */
   200: unknown;
 };
+
+export type GetApiV1HoldingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/holdings";
+};
+
+export type GetApiV1HoldingsResponses = {
+  /**
+   * OK
+   */
+  200: HoldingsDto;
+};
+
+export type GetApiV1HoldingsResponse = GetApiV1HoldingsResponses[keyof GetApiV1HoldingsResponses];
+
+export type PostApiV1HoldingsImportsPreviewData = {
+  body: HoldingsImportRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/holdings/imports/preview";
+};
+
+export type PostApiV1HoldingsImportsPreviewResponses = {
+  /**
+   * OK
+   */
+  200: HoldingsImportPreviewDto;
+};
+
+export type PostApiV1HoldingsImportsPreviewResponse =
+  PostApiV1HoldingsImportsPreviewResponses[keyof PostApiV1HoldingsImportsPreviewResponses];
+
+export type PostApiV1HoldingsImportsData = {
+  body: HoldingsImportRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/holdings/imports";
+};
+
+export type PostApiV1HoldingsImportsResponses = {
+  /**
+   * OK
+   */
+  200: HoldingsDto;
+};
+
+export type PostApiV1HoldingsImportsResponse =
+  PostApiV1HoldingsImportsResponses[keyof PostApiV1HoldingsImportsResponses];
+
+export type DeleteApiV1HoldingsImportsByIdData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/holdings/imports/{id}";
+};
+
+export type DeleteApiV1HoldingsImportsByIdResponses = {
+  /**
+   * OK
+   */
+  200: HoldingsDto;
+};
+
+export type DeleteApiV1HoldingsImportsByIdResponse =
+  DeleteApiV1HoldingsImportsByIdResponses[keyof DeleteApiV1HoldingsImportsByIdResponses];
+
+export type PutApiV1HoldingsAccountsByIdData = {
+  body: UpdateHoldingAccountRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/holdings/accounts/{id}";
+};
+
+export type PutApiV1HoldingsAccountsByIdResponses = {
+  /**
+   * OK
+   */
+  200: HoldingsDto;
+};
+
+export type PutApiV1HoldingsAccountsByIdResponse =
+  PutApiV1HoldingsAccountsByIdResponses[keyof PutApiV1HoldingsAccountsByIdResponses];
 
 export type GetApiV1InstrumentsData = {
   body?: never;

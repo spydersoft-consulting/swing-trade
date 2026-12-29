@@ -18,6 +18,7 @@ vi.mock("./Watchlist/Watchlist", () => ({ Watchlist: () => <h1>Watchlist screen<
 vi.mock("./Trades/Trades", () => ({ Trades: () => <h1>Trades screen</h1> }));
 vi.mock("./Sizer/Sizer", () => ({ Sizer: () => <h1>Sizer screen</h1> }));
 vi.mock("./Dashboard/Dashboard", () => ({ Dashboard: () => <h1>Dashboard screen</h1> }));
+vi.mock("./Holdings/Holdings", () => ({ Holdings: () => <h1>Holdings screen</h1> }));
 vi.mock("./Journal/Journal", () => ({ Journal: () => <h1>Journal screen</h1> }));
 vi.mock("./Settings/Settings", () => ({ Settings: () => <h1>Settings screen</h1> }));
 
@@ -67,7 +68,7 @@ describe("AppRouter", () => {
     await screen.findByRole("heading", { name: "Watchlist screen" });
     const nav = screen.getByRole("navigation", { name: "Screens" });
 
-    for (const name of ["Trades", "Sizer", "Dashboard", "Journal", "Settings", "Watchlist"]) {
+    for (const name of ["Trades", "Holdings", "Sizer", "Dashboard", "Journal", "Settings", "Watchlist"]) {
       await user.click(within(nav).getByRole("link", { name }));
       expect(await screen.findByRole("heading", { name: `${name} screen` })).toBeInTheDocument();
     }
@@ -120,7 +121,7 @@ describe("NavigationBar", () => {
       </MemoryRouter>,
     );
 
-  it("lists the six screens in order", () => {
+  it("lists the screens in order, without Holdings for a reader", () => {
     renderNav("reader");
     const links = within(screen.getByRole("navigation", { name: "Screens" })).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual([
@@ -139,6 +140,11 @@ describe("NavigationBar", () => {
       "/journal",
       "/settings",
     ]);
+  });
+
+  it("offers Holdings to a trader", () => {
+    renderNav("trader");
+    expect(screen.getByRole("link", { name: "Holdings" })).toHaveAttribute("href", "/holdings");
   });
 
   it("shows who is signed in and with which roles, and signs out", async () => {

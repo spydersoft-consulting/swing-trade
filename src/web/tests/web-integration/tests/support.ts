@@ -24,7 +24,7 @@ export async function login(page: Page, persona: Persona): Promise<void> {
 /** Opens a screen by its navigation link (a client-side route change, like a person would). */
 export async function openScreen(
   page: Page,
-  name: "Watchlist" | "Trades" | "Sizer" | "Dashboard" | "Journal" | "Settings",
+  name: "Watchlist" | "Trades" | "Sizer" | "Dashboard" | "Journal" | "Holdings" | "Settings",
 ) {
   await page.getByRole("navigation", { name: "Screens" }).getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Spydersoft.SwingTrade.Api.Refresh;
 using Spydersoft.SwingTrade.Api.Services;
+using Spydersoft.SwingTrade.Api.Services.Holdings;
 
 namespace Spydersoft.SwingTrade.Api.Mcp;
 
@@ -21,6 +22,7 @@ public static class McpExtensions
         services.AddScoped<BarService>();
         services.AddScoped<SizerService>();
         services.AddScoped<ExportService>();
+        services.AddScoped<HoldingsService>();
         return services;
     }
 

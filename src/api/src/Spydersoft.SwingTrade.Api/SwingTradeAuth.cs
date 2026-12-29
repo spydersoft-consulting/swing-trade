@@ -28,6 +28,8 @@ public static class SwingTradeAuth
     public static class Policies
     {
         public const string Read = "Read";
+        /// <summary>Trader or admin, read-only scope included: holdings are not shown to the Reader role.</summary>
+        public const string Holdings = "Holdings";
         public const string Write = "Write";
         public const string Admin = "Admin";
         public const string Mcp = "Mcp";

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Spydersoft.SwingTrade.Contracts.Holdings;
+using Spydersoft.SwingTrade.Data.Entities;
 using Spydersoft.SwingTrade.Api.Refresh;
 using Spydersoft.SwingTrade.Api.UnitTests.Support;
 using Spydersoft.SwingTrade.MarketData;
@@ -69,6 +71,43 @@ public class IngestionServiceTests
             Assert.That(await f.Db.PriceBars.CountAsync(b => b.Ticker == "IWM"), Is.GreaterThan(0));
             Assert.That(await f.Db.PriceBars.CountAsync(b => b.Ticker == "QQQ"), Is.EqualTo(0));
         });
+    }
+
+    private static readonly string[] PricedTickers = ["SPY", "AAA"];
+    private static readonly string[] SnapshotTickers = ["SPY"];
+
+    [Test]
+    public async Task HeldTickers_ArePriced_WithoutSnapshots_AndNeverNamedInTheRun()
+    {
+        using var f = new RefreshFixture();
+        await f.AddInstrumentsAsync("SPY");
+        f.Fake.FailFor("FUND");
+        f.Db.HoldingAccounts.Add(new HoldingAccount
+        {
+            Name = "Demo",
+            Imports =
+            [
+                new HoldingsImport { ImportedAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), Source = "test", Positions = [Held("OLD")] },
+                new HoldingsImport
+                {
+                    ImportedAt = new DateTime(2026, 10, 9, 0, 0, 0, DateTimeKind.Utc), Source = "test",
+                    Positions = [Held("AAA"), Held("FUND"), Held("31617E"), Held("CASH", PositionKind.Cash)]
+                }
+            ]
+        });
+        await f.Db.SaveChangesAsync();
+
+        var run = await f.Refresh.RunAsync("test");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((run!.Status, run.TickersOk, run.TickersFailed), Is.EqualTo((RefreshStatus.Succeeded, 2, 0)));
+            Assert.That(run.Message, Does.Contain("1 held ticker(s) not priced").And.Not.Contain("FUND").And.Not.Contain("AAA"));
+            Assert.That(await f.Db.PriceBars.Select(b => b.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(PricedTickers));
+            Assert.That(await f.Db.IndicatorSnapshots.Select(s => s.Ticker).Distinct().ToListAsync(), Is.EquivalentTo(SnapshotTickers));
+        });
+
+        static Position Held(string ticker, PositionKind kind = PositionKind.Security) => new() { Ticker = ticker, Kind = kind };
     }
 
     [Test]
