@@ -5,9 +5,9 @@
   "contractVersion": 1,
   "assembly": "server/Spydersoft.SwingTrade.HomeLens.dll",
   "widgets": [
-    { "id": "trades", "name": "Trades", "expose": "trades" },
-    { "id": "trade-chart", "name": "Trade chart", "expose": "chart" },
-    { "id": "holdings", "name": "Holdings", "expose": "holdings" },
-    { "id": "watchlist", "name": "Watchlist", "expose": "watchlist" }
+    { "id": "trades", "name": "Trades", "description": "Planned and open trades against their entry, stop and target", "expose": "trades" },
+    { "id": "trade-chart", "name": "Trade chart", "description": "One trade’s closes with its moving averages and levels", "expose": "chart" },
+    { "id": "holdings", "name": "Holdings", "description": "Each symbol held, its weight and the day’s change", "expose": "holdings" },
+    { "id": "watchlist", "name": "Watchlist", "description": "Watched tickers with their signal, pullback candidates first", "expose": "watchlist" }
   ]
 }
