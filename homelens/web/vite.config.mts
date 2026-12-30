@@ -14,7 +14,12 @@ export default defineConfig(({ command, mode }) => ({
         name: "swing-trade",
         filename: "remoteEntry.js",
         manifest: true,
-        exposes: { "./trades": "./src/Trades.tsx", "./chart": "./src/TradeChart.tsx", "./holdings": "./src/Holdings.tsx" },
+        exposes: {
+          "./trades": "./src/Trades.tsx",
+          "./chart": "./src/TradeChart.tsx",
+          "./holdings": "./src/Holdings.tsx",
+          "./watchlist": "./src/Watchlist.tsx",
+        },
         shared,
         dts: false,
       }),
