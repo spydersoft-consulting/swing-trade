@@ -59,6 +59,8 @@ public static class McpExtensions
             builder.WithTools<TradeLifecycleTools>();
         if (options.EnableWatchlistManagement)
             builder.WithTools<WatchlistManagementTools>();
+        if (options.EnableStrategyManagement)
+            builder.WithTools<StrategyManagementTools>();
 
         if (options.EnableHoldings)
             builder.WithTools<HoldingsTools>();
