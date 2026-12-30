@@ -53,6 +53,7 @@ export interface Holding {
   ticker: string;
   cash: boolean;
   weight: number;
+  price: number | null;
   changePercent: number | null;
   asOf: string;
   atClose: boolean;

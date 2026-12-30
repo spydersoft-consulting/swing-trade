@@ -26,10 +26,10 @@ public class SwingTradePluginTests
         """
         {"accounts":[
           {"positions":[
-            {"ticker":"AAA","kind":"Security","value":300,"gain":100,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10},
+            {"ticker":"AAA","kind":"Security","price":110,"value":300,"gain":100,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10},
             {"ticker":"MMF","kind":"Cash","value":200,"gain":null,"priceDate":"2026-01-05","atClose":false,"dayChangePercent":null}]},
           {"positions":[
-            {"ticker":"AAA","kind":"Security","value":500,"gain":-20,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10}]}]}
+            {"ticker":"AAA","kind":"Security","price":110,"value":500,"gain":-20,"priceDate":"2026-01-09","atClose":true,"dayChangePercent":10}]}]}
         """;
 
     private sealed class FakeApi : HttpMessageHandler
@@ -105,6 +105,7 @@ public class SwingTradePluginTests
         {
             Assert.That(holdings.Rows.Select(r => (r.Ticker, r.Weight)), Is.EqualTo(new[] { ("AAA", 80m), ("MMF", 20m) }));
             Assert.That(holdings.Rows[0].ChangePercent, Is.EqualTo(10));
+            Assert.That(holdings.Rows.Select(r => r.Price), Is.EqualTo(new decimal?[] { 110, null }));
             Assert.That(holdings.Rows[1].Cash, Is.True);
             Assert.That((holdings.Value, holdings.Gain, holdings.Rows[0].Value, holdings.Rows[0].Gain), Is.EqualTo(((decimal?)null, (decimal?)null, (decimal?)null, (decimal?)null)));
         });

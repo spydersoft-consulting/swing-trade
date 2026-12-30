@@ -45,6 +45,7 @@ function Row({ row }: { row: Holding }) {
     <li className="flex items-baseline justify-between gap-4">
       <span className="min-w-0 truncate">
         <span className="text-2xl">{row.cash ? "Cash" : row.ticker}</span>
+        {row.price !== null && <span className="ml-2 text-base">{money(row.price)}</span>}
         {!row.cash && !row.atClose && <span className="ml-2 text-sm text-muted">file {shortDate(row.asOf)}</span>}
       </span>
       <span className="flex shrink-0 items-baseline gap-4">

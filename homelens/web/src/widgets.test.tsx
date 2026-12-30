@@ -83,7 +83,8 @@ describe("Holdings", () => {
     expect(screen.getByText("+1.0%")).toBeTruthy();
     expect(screen.getByText("Cash")).toBeTruthy();
     expect(screen.getByText(/^file /)).toBeTruthy();
-    expect(screen.queryByText(/\$/)).toBeNull();
+    expect(screen.getByText("$101.25")).toBeTruthy();
+    expect(screen.getAllByText(/\$/)).toHaveLength(2);
   });
 
   it("shows amounts when the data holds them", () => {

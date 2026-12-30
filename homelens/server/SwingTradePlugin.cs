@@ -47,7 +47,7 @@ public sealed record HoldingsView(IReadOnlyList<HoldingView> Rows, decimal? Valu
 /// <param name="Weight">Percent of the value of all holdings.</param>
 /// <param name="AsOf">The date of the close, or of the broker's file when there is none.</param>
 public sealed record HoldingView(
-    string Ticker, bool Cash, decimal Weight, decimal? ChangePercent, DateOnly AsOf, bool AtClose,
+    string Ticker, bool Cash, decimal Weight, decimal? Price, decimal? ChangePercent, DateOnly AsOf, bool AtClose,
     decimal? Value, decimal? Gain);
 
 public sealed record Holdings(IReadOnlyList<HoldingAccount> Accounts);
@@ -55,7 +55,7 @@ public sealed record Holdings(IReadOnlyList<HoldingAccount> Accounts);
 public sealed record HoldingAccount(IReadOnlyList<Position> Positions);
 
 public sealed record Position(
-    string Ticker, string Kind, decimal Value, decimal? Gain, DateOnly PriceDate, bool AtClose, decimal? DayChangePercent);
+    string Ticker, string Kind, decimal? Price, decimal Value, decimal? Gain, DateOnly PriceDate, bool AtClose, decimal? DayChangePercent);
 
 /// <param name="Change">The last close against the one before it.</param>
 /// <param name="ToStopPercent">From the last close to the stop.</param>
@@ -185,7 +185,7 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
                 var value = g.Sum(p => p.Value);
                 return (Value: value, Row: new HoldingView(
                     g.Key.Ticker, g.Key.Cash, total == 0 ? 0 : value / total * 100,
-                    latest.DayChangePercent, latest.PriceDate, latest.AtClose,
+                    latest.Price, latest.DayChangePercent, latest.PriceDate, latest.AtClose,
                     amounts ? value : null,
                     amounts && g.Any(p => p.Gain is not null) ? g.Sum(p => p.Gain) : null));
             })
