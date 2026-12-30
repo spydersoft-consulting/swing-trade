@@ -72,4 +72,9 @@ export const data: SwingTradeData = {
     problem: null,
   },
   problems: [],
+  watchlist: [
+    { ticker: "CCC", last: 41.2, percentVsMa20: 0.6, trend: "Uptrend", signal: "Pullback candidate", asOf: "2026-04-30", stale: false },
+    { ticker: "AAA", last: 110, percentVsMa20: -2.4, trend: "Mixed", signal: "Watch", asOf: "2026-04-15", stale: true },
+    { ticker: "NEW", last: null, percentVsMa20: null, trend: "Insufficient data", signal: "Insufficient data", asOf: null, stale: true },
+  ],
 };

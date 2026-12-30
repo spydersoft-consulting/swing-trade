@@ -31,7 +31,13 @@ public sealed record SwingTradeData(
     IReadOnlyList<TradeView> Trades,
     IReadOnlyDictionary<string, IReadOnlyList<Bar>> Series,
     IReadOnlyList<string> Problems,
-    HoldingsView? Holdings);
+    HoldingsView? Holdings,
+    IReadOnlyList<WatchlistItem> Watchlist);
+
+/// <summary>One watched ticker.</summary>
+/// <param name="PercentVsMa20">The last close's distance from its 20-day average.</param>
+public sealed record WatchlistItem(
+    string Ticker, decimal? Last, decimal? PercentVsMa20, string? Trend, string? Signal, DateOnly? AsOf, bool Stale);
 
 /// <param name="Value">Null, like the gains, unless the settings show amounts.</param>
 /// <param name="Problem">Why there are no rows, when Swing Trade would not give them.</param>
@@ -70,13 +76,14 @@ public sealed record Trade(
     decimal EntryPrice, decimal StopPrice, decimal TargetPrice,
     decimal Position, decimal RiskDollars, decimal PlannedRewardRisk);
 
-public sealed record WatchlistRow(string Ticker, string? SignalText, bool Stale);
+public sealed record WatchlistRow(
+    string Ticker, DateOnly? AsOfDate, decimal? Last, decimal? PctVs20, string? TrendText, string? SignalText, bool Stale);
 
 public sealed record BarsReply(IReadOnlyList<Bar> Bars);
 
 public sealed record Bar(DateOnly Date, decimal Close, decimal? Ma20, decimal? Ma50);
 
-/// <summary>The default strategy's planned and open trades, with their daily closes, and the holdings.</summary>
+/// <summary>The default strategy's planned and open trades, with their daily closes, the watchlist and the holdings.</summary>
 public sealed class SwingTradePlugin : IHomeLensPlugin
 {
     /// <summary>The host's OpenID Connect sign-in connection type.</summary>
@@ -113,11 +120,9 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
         var problems = new List<string>();
         var series = new Dictionary<string, IReadOnlyList<Bar>>(StringComparer.Ordinal);
         var rows = new Dictionary<string, WatchlistRow>(StringComparer.Ordinal);
-        if (trades.Count > 0)
-        {
-            foreach (var row in await api.GetAsync<List<WatchlistRow>>("api/v1/watchlist", cancellationToken))
-                rows[row.Ticker] = row;
-        }
+        var watchlist = await api.GetAsync<List<WatchlistRow>>("api/v1/watchlist", cancellationToken);
+        foreach (var row in watchlist)
+            rows[row.Ticker] = row;
 
         foreach (var ticker in trades.Select(t => t.Ticker).Distinct(StringComparer.Ordinal))
         {
@@ -137,7 +142,8 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
             [.. trades.Select(t => View(t, series.GetValueOrDefault(t.Ticker), rows.GetValueOrDefault(t.Ticker), settings.ShowAmounts))],
             series,
             problems,
-            await HoldingsAsync(api, settings.ShowAmounts, cancellationToken));
+            await HoldingsAsync(api, settings.ShowAmounts, cancellationToken),
+            [.. watchlist.Select(View)]);
     }
 
     public static TradeView View(Trade trade, IReadOnlyList<Bar>? bars, WatchlistRow? row, bool amounts)
@@ -163,6 +169,9 @@ public sealed class SwingTradePlugin : IHomeLensPlugin
             amounts ? trade.RiskDollars : null,
             amounts && open ? (last - trade.EntryPrice) * trade.Shares : null);
     }
+
+    public static WatchlistItem View(WatchlistRow row) =>
+        new(row.Ticker, row.Last, row.PctVs20 * 100, row.TrendText, row.SignalText, row.AsOfDate, row.Stale);
 
     public static HoldingsView View(Holdings holdings, bool amounts)
     {

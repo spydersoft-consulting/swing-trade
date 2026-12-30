@@ -17,7 +17,7 @@ public class SwingTradePluginTests
 
     private const string Strategies = """[{"key":"A","isDefault":true},{"key":"T","isDefault":false}]""";
 
-    private const string Watchlist = """[{"ticker":"AAA","signalText":"Watch","stale":true}]""";
+    private const string Watchlist = """[{"ticker":"AAA","asOfDate":"2026-01-09","last":110,"pctVs20":0.1,"trendText":"Uptrend","signalText":"Watch","stale":true}]""";
 
     private const string AaaBars =
         """{"ticker":"AAA","days":2,"bars":[{"date":"2026-01-08","close":100,"ma20":99,"ma50":null},{"date":"2026-01-09","close":110,"ma20":100,"ma50":null}]}""";
@@ -181,7 +181,7 @@ public class SwingTradePluginTests
     }
 
     [Test]
-    public async Task NoTrades_AsksForNoStrategiesWatchlistOrPrices()
+    public async Task NoTrades_AsksForNoStrategiesOrPrices()
     {
         var api = new FakeApi();
         api.Replies["/api/v1/trades?status=Open"] = (HttpStatusCode.OK, "[]");
@@ -190,7 +190,19 @@ public class SwingTradePluginTests
         var data = await FetchAsync(Context(api));
 
         Assert.That(data.Trades, Is.Empty);
-        Assert.That(api.Authorizations, Has.Count.EqualTo(3));
+        Assert.That(api.Authorizations, Has.Count.EqualTo(4));
+        Assert.That(data.Watchlist, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Fetch_SendsTheWatchlist_WithTheDistanceAsAPercent()
+    {
+        var watched = (await FetchAsync(Context(new FakeApi()))).Watchlist;
+
+        Assert.That(watched, Is.EqualTo(new[]
+        {
+            new WatchlistItem("AAA", 110, 10, "Uptrend", "Watch", new DateOnly(2026, 1, 9), true)
+        }));
     }
 
     [TestCase(null, "token", "choose a Swing Trade connection")]
