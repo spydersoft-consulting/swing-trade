@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import Holdings from "./Holdings";
 import TradeChart from "./TradeChart";
 import Trades from "./Trades";
+import Watchlist from "./Watchlist";
 import { data, openTrade } from "./testData";
 
 afterEach(cleanup);
@@ -101,6 +102,27 @@ describe("Holdings", () => {
     expect(screen.getByText(problem)).toBeTruthy();
 
     view.rerender(<Holdings data={undefined} />);
+    expect(view.container.textContent).toBe("");
+  });
+});
+
+describe("Watchlist", () => {
+  it("lists each ticker with its signal, price and distance from the average", () => {
+    render(<Watchlist data={data} />);
+
+    expect(screen.getByText("Pullback candidate · Uptrend")).toBeTruthy();
+    expect(screen.getByText("$41.20")).toBeTruthy();
+    expect(text()).toContain("+0.6% vs MA20");
+    expect(text()).toContain("-2.4% vs MA20");
+    expect(screen.getByText("–")).toBeTruthy();
+    expect(screen.getAllByText(/\(stale\)/)).toHaveLength(1);
+  });
+
+  it("says when nothing is watched, and draws nothing before the first fetch", () => {
+    const view = render(<Watchlist data={{ ...data, watchlist: [] }} />);
+    expect(screen.getByText("Nothing on the watchlist")).toBeTruthy();
+
+    view.rerender(<Watchlist data={undefined} />);
     expect(view.container.textContent).toBe("");
   });
 });

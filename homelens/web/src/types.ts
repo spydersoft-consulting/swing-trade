@@ -36,6 +36,17 @@ export interface SwingTradeData {
   series: Record<string, Bar[]>;
   problems: string[];
   holdings: Holdings | null;
+  watchlist: WatchlistItem[];
+}
+
+export interface WatchlistItem {
+  ticker: string;
+  last: number | null;
+  percentVsMa20: number | null;
+  trend: string | null;
+  signal: string | null;
+  asOf: string | null;
+  stale: boolean;
 }
 
 export interface Holding {
