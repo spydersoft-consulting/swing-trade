@@ -31,16 +31,25 @@ internal static partial class HoldingsFileParser
 {
     private const string FidelityPositions = "fidelity-positions-csv";
     private const string ETradeStockPlan = "etrade-stock-plan-xlsx";
+    private const string EmployeePlan = "employee-plan-portfolio-xlsx";
+    private const string PortfolioSheet = "Portfolio details";
+    private const string AllocationColumn = "Allocation date";
+    private const string InstrumentTypeColumn = "Instrument type";
+    private const string QuantityColumn = "Outstanding quantity";
+    private const string ValueColumn = "Estimated current outstanding value";
     private const string SymbolColumn = "Symbol";
     private const string CostBasisColumn = "Cost basis total";
 
-    public static void Parse(string fileName, byte[] content, ParsedUpload upload)
+    public static void Parse(string fileName, byte[] content, string? symbol, ParsedUpload upload)
     {
         try
         {
             if (content is [(byte)'P', (byte)'K', ..])
             {
-                ParseETrade(content, upload);
+                if (TableReaders.Sheet(content, PortfolioSheet) is { } portfolio)
+                    ParseEmployeePlan(portfolio, symbol, upload);
+                else
+                    ParseETrade(content, upload);
                 return;
             }
 
@@ -50,9 +59,9 @@ internal static partial class HoldingsFileParser
             else if (rows.FindIndex(r => Has(r, "Acquired", "Quantity", CostBasisColumn, "Share source")) is var header and >= 2)
                 ParseFidelityLots(fileName, rows, header, upload);
             else
-                throw new HoldingsFileException("This is not a Fidelity positions or tax lot download, or an E*TRADE stock plan download.");
+                throw new HoldingsFileException("This is not a Fidelity positions or tax lot download, or a stock plan workbook.");
         }
-        catch (Exception e) when (e is InvalidDataException or XmlException or FormatException or OverflowException or ArgumentOutOfRangeException)
+        catch (Exception e) when (e is InvalidDataException or XmlException or FormatException or OverflowException or ArgumentException)
         {
             throw new HoldingsFileException("The file could not be read.");
         }
@@ -187,6 +196,66 @@ internal static partial class HoldingsFileParser
             Origin(columns.Get(row, "Plan Type")), null), value.Value);
     }
 
+    private static void ParseEmployeePlan(List<string[]> rows, string? symbol, ParsedUpload upload)
+    {
+        var header = rows.FindIndex(r => Has(r, AllocationColumn, InstrumentTypeColumn, "Strike or acquisition price", "Market price", QuantityColumn, ValueColumn));
+        if (header < 0)
+            throw new HoldingsFileException("This workbook is not an employee stock plan \"Portfolio details\" download.");
+
+        var ticker = symbol?.Trim().ToUpperInvariant();
+        if (ticker is not { Length: > 0 and <= 16 })
+            throw new HoldingsFileException("This file does not name its stock. Enter the stock symbol and preview again.");
+
+        var columns = new Columns(rows[header]);
+        var lots = new List<(ParsedLot Lot, decimal Value)>();
+
+        foreach (var row in rows.Skip(header + 1).Where(r => r.Any(c => c.Length > 0)))
+        {
+            if (!columns.Get(row, InstrumentTypeColumn).Equals("shares of stock", StringComparison.OrdinalIgnoreCase))
+            {
+                upload.Warnings.Add("Skipped a row that is not shares of stock.");
+                continue;
+            }
+
+            var quantity = Number(columns.Get(row, QuantityColumn));
+            var value = Number(columns.Get(row, ValueColumn));
+            if (quantity is null || value is null)
+                throw new HoldingsFileException("A lot has no quantity or value.");
+            if (quantity <= 0) continue;
+
+            var shares = Math.Round(quantity.Value, 6);
+            var price = Number(columns.Get(row, "Strike or acquisition price"));
+            lots.Add((new ParsedLot(SerialDate(columns.Get(row, AllocationColumn)), shares,
+                price is null ? null : Math.Round(price.Value * shares, 4),
+                Origin(columns.Get(row, "Instrument")), null), Math.Round(value.Value, 2)));
+        }
+
+        if (lots.Count == 0)
+            throw new HoldingsFileException("The workbook has no shares.");
+
+        var total = lots.Sum(l => l.Value);
+        var held = lots.Sum(l => l.Lot.Quantity);
+        var position = new ParsedPosition(ticker, ticker, PositionKind.Security, held,
+            lots.TrueForAll(l => l.Lot.CostBasis is not null) ? lots.Sum(l => l.Lot.CostBasis) : null,
+            Math.Round(total / held, 4), total, lots.Select(l => l.Lot).ToList());
+
+        upload.Accounts.Add(new ParsedAccount(Broker.EmployeePlan, null, null, ReportDate(rows.Take(header)), EmployeePlan, [position]));
+    }
+
+    /// <summary>A date cell holding Excel's day number.</summary>
+    private static DateOnly SerialDate(string text) =>
+        DateOnly.FromDateTime(DateTime.FromOADate(double.Parse(text, CultureInfo.InvariantCulture)));
+
+    /// <summary>"As of date" is written like "Jan 5, 2026, 9:30:00 AM EST".</summary>
+    private static DateOnly? ReportDate(IEnumerable<string[]> rows)
+    {
+        var text = rows.FirstOrDefault(r => r.Length > 1 && r[0].Trim().Equals("As of date", StringComparison.OrdinalIgnoreCase))?[1];
+        return text?.Split(',') is [var day, var year, ..]
+            && DateOnly.TryParseExact($"{day.Trim()} {year.Trim()}", "MMM d yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date
+                : null;
+    }
+
     private sealed class Columns(string[] header)
     {
         /// <summary>The first column of this name; some layouts repeat names.</summary>
@@ -231,9 +300,9 @@ internal static partial class HoldingsFileParser
 
     private static LotOrigin Origin(string source)
     {
+        if (Contains("dividend") || Contains("reinvest")) return LotOrigin.DividendReinvestment;
         if (Contains("restricted") || Contains("rest. stock") || Contains("vest")) return LotOrigin.Vest;
         if (Contains("espp") || Contains("employee stock purchase")) return LotOrigin.Espp;
-        if (Contains("dividend") || Contains("reinvest")) return LotOrigin.DividendReinvestment;
         return Contains("bought") || Contains("purchase") ? LotOrigin.Purchase : LotOrigin.Unknown;
 
         bool Contains(string word) => source.Contains(word, StringComparison.OrdinalIgnoreCase);

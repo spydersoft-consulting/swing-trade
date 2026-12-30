@@ -53,7 +53,7 @@ export const Holdings: React.FC = () => {
         <ErrorBlock problem={error} onRetry={() => void dispatch(fetchHoldings())} title="Could not load holdings" />
       )}
       {data?.accounts.length === 0 && (
-        <EmptyBlock>No holdings yet. Upload a Fidelity or E*TRADE download to see them here.</EmptyBlock>
+        <EmptyBlock>No holdings yet. Upload a broker or stock plan download to see them here.</EmptyBlock>
       )}
       {!!data?.accounts.length && (
         <>

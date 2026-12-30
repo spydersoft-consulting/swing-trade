@@ -24,6 +24,10 @@ public class HoldingsImportRequest
 
     /// <summary>The as-of date for a file that has none. Omitted: today in New York.</summary>
     public DateOnly? AsOf { get; set; }
+
+    /// <summary>The stock symbol for a file that names none (an employee plan's "Portfolio details").</summary>
+    [MaxLength(16)]
+    public string? Symbol { get; set; }
 }
 
 public class UpdateHoldingAccountRequest

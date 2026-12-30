@@ -47,7 +47,7 @@ export type BarsDto = {
   bars: Array<BarPointDto>;
 };
 
-export type Broker = "Fidelity" | "ETrade";
+export type Broker = "Fidelity" | "ETrade" | "EmployeePlan";
 
 export type CloseTradeRequest = {
   exitPrice?: number;
@@ -174,6 +174,7 @@ export type HoldingsImportRequest = {
   accountId?: null | number;
   newAccountName?: null | string;
   asOf?: null | string;
+  symbol?: null | string;
 };
 
 export type HoldingsTotals = {

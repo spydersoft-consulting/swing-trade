@@ -63,9 +63,9 @@ export const UploadDialog: React.FC<{ accounts: HoldingAccountDto[]; onClose: ()
 }) => {
   const dispatch = useAppDispatch();
   const toast = useToast();
-  const stockPlans = accounts.filter((a) => a.broker === "ETrade");
   const [files, setFiles] = useState<File[]>([]);
-  const [target, setTarget] = useState(stockPlans.length > 0 ? String(stockPlans[0].id) : NEW_ACCOUNT);
+  const [symbol, setSymbol] = useState("");
+  const [chosen, setTarget] = useState("");
   const [newName, setNewName] = useState("");
   const [asOf, setAsOf] = useState("");
   const [preview, setPreview] = useState<{ request: HoldingsImportRequest; result: HoldingsImportPreviewDto } | null>(
@@ -74,6 +74,11 @@ export const UploadDialog: React.FC<{ accounts: HoldingAccountDto[]; onClose: ()
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const hasWorkbook = files.some((f) => f.name.toLowerCase().endsWith(".xlsx"));
+  // Only a workbook that names no stock needs a symbol, so one says which kind of plan this is.
+  const broker = symbol.trim() ? "EmployeePlan" : "ETrade";
+  const stockPlans = accounts.filter((a) => a.broker === broker);
+  const fallback = stockPlans.length > 0 ? String(stockPlans[0].id) : NEW_ACCOUNT;
+  const target = chosen === NEW_ACCOUNT || stockPlans.some((a) => String(a.id) === chosen) ? chosen : fallback;
 
   // A preview describes the inputs it was made from, so changing any of them drops it.
   const change = <T,>(set: (value: T) => void) => {
@@ -91,6 +96,7 @@ export const UploadDialog: React.FC<{ accounts: HoldingAccountDto[]; onClose: ()
       const request: HoldingsImportRequest = {
         files: await Promise.all(files.map(async (f) => ({ name: f.name, content: await toBase64(f) }))),
         asOf: asOf || null,
+        symbol: hasWorkbook ? symbol.trim() || null : null,
         accountId: hasWorkbook && target !== NEW_ACCOUNT ? Number(target) : null,
         newAccountName: hasWorkbook && target === NEW_ACCOUNT ? newName.trim() || null : null,
       };
@@ -119,7 +125,7 @@ export const UploadDialog: React.FC<{ accounts: HoldingAccountDto[]; onClose: ()
         <FieldShell
           id="holdings-files"
           label="Broker files"
-          hint="Fidelity positions CSV, with any tax lot CSVs, and the E*TRADE stock plan XLSX. The files are not kept."
+          hint="Fidelity positions CSV, with any tax lot CSVs, and a stock plan XLSX (E*TRADE, or Portfolio details). The files are not kept."
         >
           <input
             id="holdings-files"
@@ -131,10 +137,20 @@ export const UploadDialog: React.FC<{ accounts: HoldingAccountDto[]; onClose: ()
             className="text-sm"
           />
         </FieldShell>
+        {hasWorkbook && (
+          <TextField
+            id="holdings-symbol"
+            label="Stock symbol"
+            value={symbol}
+            onChange={change(setSymbol)}
+            maxLength={16}
+            hint="Only for a Portfolio details file, which does not name its stock."
+          />
+        )}
         {hasWorkbook && stockPlans.length > 0 && (
           <SelectField
             id="holdings-account"
-            label="E*TRADE account"
+            label={`${BROKER_LABELS[broker]} account`}
             value={target}
             options={[
               ...stockPlans.map((a) => ({ value: String(a.id), label: a.name })),

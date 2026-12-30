@@ -100,6 +100,16 @@ public class HoldingsServiceTests
         return new HoldingsFile { Name = "ByStatus.xlsx", Content = buffer.ToArray() };
     }
 
+    private static HoldingsFile Portfolio() => Xlsx("Portfolio details",
+    [
+        ["As of date", "Oct 9, 2026, 9:30:00 AM EST"],
+        [],
+        ["Allocation date", "Plan", "Instrument type", "Instrument", "Contribution type", "Strike or acquisition price", "Market price", "Outstanding quantity", "Estimated current outstanding value"],
+        ["45717", "US Plan", "shares of stock", "Employee Stock Purchase Plan Purchase", "Purchase", "8", "10", "4", "40"],
+        ["46266", "US Plan", "shares of stock", "Employee Stock Purchase Plan Dividend", "Purchase", "9", "10", "0.5", "5"],
+        ["46266", "US Plan", "shares of stock", "Employee Stock Purchase Plan Purchase", "Purchase", "9", "10", "0", "0"]
+    ]);
+
     private static HoldingsImportRequest Upload(params HoldingsFile[] files) => new() { Files = [.. files] };
 
     private async Task<HoldingsDto> ImportAsync(params HoldingsFile[] files)
@@ -128,6 +138,37 @@ public class HoldingsServiceTests
             Assert.That((cash.Kind, cash.Value, cash.Quantity), Is.EqualTo((PositionKind.Cash, 500m, (decimal?)null)));
             Assert.That(holdings.Totals, Is.EqualTo(new HoldingsTotals(800m, 150m, 150m, 0)));
         });
+    }
+
+    [Test]
+    public async Task EmployeePlanPortfolio_UsesTheGivenSymbol()
+    {
+        var request = Upload(Portfolio());
+        request.Symbol = " ccc ";
+
+        var result = await _holdings.ImportAsync(request);
+
+        var account = result.Value!.Accounts.Single();
+        var position = account.Positions.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That((account.Broker, account.Type, account.Name, account.AsOf),
+                Is.EqualTo((Broker.EmployeePlan, HoldingAccountType.StockPlan, "Employee stock plan", new DateOnly(2026, 10, 9))));
+            Assert.That((position.Ticker, position.Quantity, position.Value, position.CostBasis, position.Price), Is.EqualTo(("CCC", 4.5m, 45m, 36.5m, 10m)));
+            Assert.That(position.Lots.Select(l => (l.Acquired, l.Origin)), Is.EqualTo(new[]
+            {
+                (new DateOnly(2025, 3, 1), LotOrigin.Espp),
+                (new DateOnly(2026, 9, 1), LotOrigin.DividendReinvestment)
+            }));
+        });
+    }
+
+    [Test]
+    public async Task EmployeePlanPortfolio_WithoutASymbol_IsRejected()
+    {
+        var result = await _holdings.PreviewAsync(Upload(Portfolio()));
+
+        Assert.That(result.Errors.Values.SelectMany(e => e).Single(), Does.Contain("Enter the stock symbol"));
     }
 
     [Test]

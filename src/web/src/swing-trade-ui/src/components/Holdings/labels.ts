@@ -1,6 +1,10 @@
 import type { Broker, HoldingAccountType, LotOrigin } from "../../api/generated/types.gen";
 
-export const BROKER_LABELS: Record<Broker, string> = { Fidelity: "Fidelity", ETrade: "E*TRADE" };
+export const BROKER_LABELS: Record<Broker, string> = {
+  Fidelity: "Fidelity",
+  ETrade: "E*TRADE",
+  EmployeePlan: "Employee stock plan",
+};
 
 export const TYPE_LABELS: Record<HoldingAccountType, string> = {
   Taxable: "Taxable",

@@ -1778,7 +1778,8 @@
       "Broker": {
         "enum": [
           "Fidelity",
-          "ETrade"
+          "ETrade",
+          "EmployeePlan"
         ]
       },
       "CloseTradeRequest": {
@@ -2315,6 +2316,13 @@
               "string"
             ],
             "format": "date"
+          },
+          "symbol": {
+            "maxLength": 16,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
