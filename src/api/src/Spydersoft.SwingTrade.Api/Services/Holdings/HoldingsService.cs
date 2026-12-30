@@ -10,7 +10,8 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 {
     private const int MaxFiles = 20;
     private const int MaxFileBytes = 1024 * 1024;
-    private const string DefaultStockPlanName = "E*TRADE stock plan";
+    private const string DefaultETradeName = "E*TRADE stock plan";
+    private const string DefaultEmployeePlanName = "Employee stock plan";
 
     private sealed record Planned(HoldingAccount Account, HoldingsImport Import, HoldingsImport? Previous);
 
@@ -115,7 +116,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
             errors.Add(nameof(request.Files), $"Upload between 1 and {MaxFiles} files.");
         if (errors.Any) return errors.ToResult<Plan>();
 
-        var upload = Parse(request.Files, errors);
+        var upload = Parse(request.Files, request.Symbol, errors);
         if (errors.Any) return errors.ToResult<Plan>();
 
         var existing = await db.HoldingAccounts.ToListAsync(ct);
@@ -139,7 +140,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         return errors.Any ? errors.ToResult<Plan>() : ServiceResult<Plan>.Ok(new Plan(planned, upload.Warnings));
     }
 
-    private static ParsedUpload Parse(List<HoldingsFile> files, ValidationErrors errors)
+    private static ParsedUpload Parse(List<HoldingsFile> files, string? symbol, ValidationErrors errors)
     {
         const string field = nameof(HoldingsImportRequest.Files);
         var upload = new ParsedUpload();
@@ -154,7 +155,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 
             try
             {
-                HoldingsFileParser.Parse(name, file.Content, upload);
+                HoldingsFileParser.Parse(name, file.Content, symbol, upload);
             }
             catch (HoldingsFileException e)
             {
@@ -248,7 +249,8 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
 
         if (sameBroker.Count > 1)
             errors.Add(nameof(request.AccountId), "Choose which account this file is for.");
-        return sameBroker.Count == 0 ? NewAccount(parsed, DefaultStockPlanName) : sameBroker[0];
+        if (sameBroker.Count > 0) return sameBroker[0];
+        return NewAccount(parsed, parsed.Broker == Broker.ETrade ? DefaultETradeName : DefaultEmployeePlanName);
     }
 
     private static HoldingAccount NewAccount(ParsedAccount parsed, string name) => new()
@@ -256,7 +258,7 @@ public class HoldingsService(SwingTradeDbContext db, MarketCalendar calendar, Ti
         Broker = parsed.Broker,
         Name = name.Length > 100 ? name[..100] : name,
         Last4 = parsed.Last4,
-        Type = parsed.Broker == Broker.ETrade ? HoldingAccountType.StockPlan : HoldingAccountType.Taxable
+        Type = parsed.Broker == Broker.Fidelity ? HoldingAccountType.Taxable : HoldingAccountType.StockPlan
     };
 
     private Task<HoldingsImport?> LatestAsync(int accountId, CancellationToken ct) =>

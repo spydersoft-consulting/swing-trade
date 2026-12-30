@@ -3,7 +3,8 @@ namespace Spydersoft.SwingTrade.Contracts.Holdings;
 public enum Broker
 {
     Fidelity,
-    ETrade
+    ETrade,
+    EmployeePlan
 }
 
 public enum HoldingAccountType

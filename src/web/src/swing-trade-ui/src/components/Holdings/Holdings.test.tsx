@@ -153,7 +153,8 @@ describe("Holdings", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Import" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    const request = { files: [{ name: "plan.xlsx", content: "YWJj" }], asOf: null, accountId: 1, newAccountName: null };
+    const files = [{ name: "plan.xlsx", content: "YWJj" }];
+    const request = { files, asOf: null, symbol: null, accountId: 1, newAccountName: null };
     expect(api.previewHoldings).toHaveBeenCalledWith(request);
     expect(api.importHoldings).toHaveBeenCalledWith(request);
   });
@@ -183,6 +184,22 @@ describe("Holdings", () => {
     await user.click(within(dialog).getByRole("button", { name: "Preview" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("The file could not be read.");
+  });
+
+  it("sends the symbol for a file that names none, against that plan's accounts", async () => {
+    const user = userEvent.setup();
+    api.previewHoldings.mockResolvedValue(preview);
+    renderHoldings();
+    await account();
+
+    await user.click(screen.getByRole("button", { name: "Upload files" }));
+    const dialog = screen.getByRole("dialog", { name: "Upload holdings" });
+    await user.upload(within(dialog).getByLabelText("Broker files"), new File(["abc"], "plan.xlsx"));
+    await user.type(within(dialog).getByLabelText("Stock symbol"), "ccc");
+    expect(within(dialog).queryByLabelText("E*TRADE account")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Preview" }));
+
+    expect(api.previewHoldings).toHaveBeenCalledWith(expect.objectContaining({ symbol: "ccc", accountId: null }));
   });
 
   it("renames an account", async () => {
