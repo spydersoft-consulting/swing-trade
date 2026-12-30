@@ -465,6 +465,81 @@ public class McpTests
         Assert.That(await host.WithDbAsync(db => db.Instruments.CountAsync(i => i.Ticker == "TSTX")), Is.Zero);
     }
 
+    // ---------------------------------------------------------------------------------------------- strategy management
+
+    private static readonly string[] StrategyTools = ["create_strategy", "update_strategy"];
+    private static readonly Dictionary<string, string?> StrategiesOn = new() { ["Mcp:EnableStrategyManagement"] = "true" };
+
+    private static object NewStrategy(string key = "b") =>
+        new { key, name = "Two R", startingCapital = 2000, stopLookback = 10, targetRMultiple = 2, maxOpenPositions = 4 };
+
+    [Test]
+    public async Task ToolsList_StrategyFlagOn_AddsTheTwoToolsOnlyForCallersWhoAlsoHoldTrader()
+    {
+        await using var host = await StartAsync(StrategiesOn);
+        Assert.That(await ListToolNamesAsync(host, Token(roles: McpAndTrader)), Is.EquivalentTo(ReadTools.Concat(StrategyTools)));
+        Assert.That(await ListToolNamesAsync(host, Token(roles: McpOnly)), Is.EquivalentTo(ReadTools));
+    }
+
+    [Test]
+    public async Task CreateStrategy_Adds_AndRejectsADuplicateAndInvalidValues()
+    {
+        await using var host = await StartAsync(StrategiesOn);
+        var created = ToolPayload(await ToolAsync(host.CreateClient(), "create_strategy", NewStrategy(), Token(roles: McpAndTrader)));
+        Assert.Multiple(() =>
+        {
+            Assert.That(created.GetProperty("key").GetString(), Is.EqualTo("B"));
+            Assert.That(created.GetProperty("active").GetBoolean(), Is.True);
+        });
+
+        var again = await ToolAsync(host.CreateClient(), "create_strategy", NewStrategy(), Token(roles: McpAndTrader));
+        Assert.That(again.GetProperty("result").GetProperty("isError").GetBoolean(), Is.True);
+
+        var invalid = await ToolAsync(host.CreateClient(), "create_strategy",
+            new { key = "C", name = "No target", startingCapital = 2000, stopLookback = 10 }, Token(roles: McpAndTrader));
+        Assert.That(invalid.GetProperty("result").GetProperty("isError").GetBoolean(), Is.True);
+        Assert.That(await host.WithDbAsync(db => db.Strategies.CountAsync()), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task UpdateStrategy_ChangesOnlyWhatIsGiven_AndDeactivates()
+    {
+        await using var host = await StartAsync(StrategiesOn);
+        await ToolAsync(host.CreateClient(), "create_strategy", NewStrategy(), Token(roles: McpAndTrader));
+
+        await ToolAsync(host.CreateClient(), "update_strategy",
+            new { key = "b", active = false, noPositionLimit = true, targetLookback = 30 }, Token(roles: McpAndTrader));
+
+        var after = await host.WithDbAsync(db => db.Strategies.AsNoTracking().SingleAsync(s => s.Key == "B"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Active, Is.False);
+            Assert.That(after.MaxOpenPositions, Is.Null);
+            Assert.That((after.TargetLookback, after.TargetRMultiple), Is.EqualTo(((int?)30, (decimal?)null)));
+            Assert.That((after.Name, after.StopLookback, after.StartingCapital), Is.EqualTo(("Two R", 10, 2000m)));
+        });
+    }
+
+    [TestCase("A", false)]
+    [TestCase("NOPE", true)]
+    public async Task UpdateStrategy_RefusesDeactivatingTheDefault_AndAnUnknownKey(string key, bool active)
+    {
+        await using var host = await StartAsync(StrategiesOn);
+        var rpc = await ToolAsync(host.CreateClient(), "update_strategy", new { key, active }, Token(roles: McpAndTrader));
+        Assert.That(rpc.GetProperty("result").GetProperty("isError").GetBoolean(), Is.True);
+        Assert.That(await host.WithDbAsync(db => db.Strategies.CountAsync(s => s.Active)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task StrategyManagement_ForMcpOnlyRole_IsDeniedAndChangesNothing()
+    {
+        await using var host = await StartAsync(StrategiesOn);
+        var rpc = await CallAsync(host.CreateClient(), "tools/call",
+            new { name = "create_strategy", arguments = NewStrategy() }, Token(roles: McpOnly));
+        Assert.That(rpc.TryGetProperty("error", out _) || rpc.GetProperty("result").GetProperty("isError").GetBoolean(), Is.True, rpc.ToString());
+        Assert.That(await host.WithDbAsync(db => db.Strategies.CountAsync()), Is.EqualTo(1));
+    }
+
     // ---------------------------------------------------------------------------------------------- results equal REST
 
     [Test]
